@@ -8,6 +8,8 @@ Differences from correct_v1 (service/app.py):
   * processed webhook events are recorded and skipped on redelivery
   * recovery of a pending charge first asks the provider
     (GET /v1/charges?reference=...) and only creates if nothing exists
+  * a background sweeper runs that recovery for every pending payment once
+    the service has been quiet for a moment
 """
 from __future__ import annotations
 
@@ -16,6 +18,8 @@ import json
 import os
 import sqlite3
 import sys
+import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -197,6 +201,30 @@ def get(path: str, query: dict):
         c.close()
 
 
+LAST_POST = time.monotonic()
+QUIET = float(os.environ.get("RECONCILE_IDLE", "1.0"))
+
+
+def sweeper() -> None:
+    """Background job: when no POST has come in for QUIET seconds, finish
+    every pending payment by asking the provider (recover_or_create)."""
+    while True:
+        time.sleep(0.3)
+        if time.monotonic() - LAST_POST < QUIET:
+            continue
+        c = connect()
+        try:
+            for p in c.execute("SELECT * FROM payments WHERE state = 'pending'").fetchall():
+                try:
+                    settle(c, p["id"], recover_or_create(p))
+                except (Unknown, urllib.error.HTTPError):
+                    pass
+        except Exception as e:  # noqa: BLE001
+            print(f"sweeper: {e}", file=sys.stderr, flush=True)
+        finally:
+            c.close()
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -216,6 +244,14 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(*get(u.path, parse_qs(u.query)))
 
     def do_POST(self):
+        global LAST_POST
+        LAST_POST = time.monotonic()
+        try:
+            self.handle_post()
+        finally:
+            LAST_POST = time.monotonic()
+
+    def handle_post(self):
         n = int(self.headers.get("Content-Length") or 0)
         try:
             body = json.loads(self.rfile.read(n) or b"{}")
@@ -233,6 +269,7 @@ if __name__ == "__main__":
     c = connect()
     c.executescript(SCHEMA)
     c.close()
+    threading.Thread(target=sweeper, daemon=True).start()
     srv = ThreadingHTTPServer(("127.0.0.1", int(os.environ.get("PORT", "8000"))), Handler)
     srv.daemon_threads = True
     print("correct_v2 listening", file=sys.stderr, flush=True)

@@ -23,6 +23,8 @@ sys.path.insert(0, str(ROOT))
 from provider import ProviderServer  # noqa: E402
 
 SERVICE_DIR = Path(os.environ.get("SERVICE_DIR", ROOT / "service")).resolve()
+# The service gets only these variables, not the caller's whole environment.
+PASS_THROUGH = ("PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "TMPDIR", "LANG", "LC_ALL")
 
 
 def free_port() -> int:
@@ -40,7 +42,7 @@ class Client:
         req = urllib.request.Request(self.base + path, data=data, method=method,
                                      headers={"Content-Type": "application/json", **(headers or {})})
         try:
-            with urllib.request.urlopen(req, timeout=10) as resp:
+            with urllib.request.urlopen(req, timeout=1 if path == "/health" else 10) as resp:
                 return resp.status, json.loads(resp.read() or b"null")
         except urllib.error.HTTPError as e:
             raw = e.read()
@@ -83,8 +85,10 @@ def env(tmp_path):
     port = free_port()
     proc = subprocess.Popen(
         [sys.executable, "app.py"], cwd=SERVICE_DIR,
-        env={**os.environ, "PORT": str(port), "DB_PATH": str(tmp_path / "payments.db"),
-             "PROVIDER_URL": provider_server.url},
+        env={**{k: os.environ[k] for k in PASS_THROUGH if k in os.environ},
+             "PORT": str(port), "DB_PATH": str(tmp_path / "payments.db"),
+             "PROVIDER_URL": provider_server.url, "PROVIDER_TIMEOUT": "1",
+             "PYTHONDONTWRITEBYTECODE": "1"},
         stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
     )
     client = Client(f"http://127.0.0.1:{port}")
@@ -97,6 +101,8 @@ def env(tmp_path):
             pass
         if proc.poll() is not None or time.time() > deadline:
             proc.kill()
+            proc.wait()
+            provider_server.stop()
             raise RuntimeError("service did not start: " + proc.stderr.read().decode(errors="replace"))
         time.sleep(0.05)
     try:

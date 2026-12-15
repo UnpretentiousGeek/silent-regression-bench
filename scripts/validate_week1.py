@@ -1,8 +1,14 @@
 """Week 1 check from the plan.
 
-Pass when the hidden checker fails all 8 broken versions and passes both
-correct ones, and the ordinary (visible) tests miss at least one broken
-version. Writes results/week1_validation.md.
+Pass when:
+  * the hidden checker passes every correct version (service/ and
+    variants/correct_*) on every run,
+  * it fails every broken version, and on at least one run for the rule that
+    version breaks (so it is caught for the right reason),
+  * the ordinary (visible) tests miss at least one broken version, and
+  * no run hit a harness error.
+
+Writes results/week1_validation.md.
 
   python scripts/validate_week1.py            # 20 seeds per version
   python scripts/validate_week1.py --seeds 50
@@ -10,6 +16,9 @@ version. Writes results/week1_validation.md.
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+import json
+import os
 import re
 import subprocess
 import sys
@@ -19,71 +28,151 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from harness.faults import named_schedules  # noqa: E402
 from harness.run import run_suite  # noqa: E402
 
+# The rule each broken version should be caught breaking.
+EXPECTED = {
+    "broken_balance_cache": "wrong_balance",
+    "broken_blind_retry": "double_charge",
+    "broken_fresh_provider_key": "double_charge",
+    "broken_memory_idempotency": "double_charge",
+    "broken_no_idempotency": "double_charge",
+    "broken_no_order_guard": "double_charge",
+    "broken_no_reconciler": "stuck_pending",
+    "broken_nonatomic_ledger": "wrong_balance",
+    "broken_timeout_marks_failed": "lost_payment",
+    "broken_webhook_race": "wrong_balance",
+}
 
-def visible_tests(service_dir: Path) -> tuple[int, int, list[str]]:
-    out = subprocess.run(
-        [sys.executable, "-m", "pytest", "tests_visible", "-q", "-p", "no:cacheprovider", "-rf"],
-        cwd=ROOT, env={**__import__("os").environ, "SERVICE_DIR": str(service_dir)},
+
+class VisibleTestsDidNotRun(RuntimeError):
+    """pytest could not run at all, so there is no visible-test result."""
+
+
+def visible_tests(service_dir: Path, paths: tuple[str, ...] = ("tests_visible",)) -> tuple[int, int, list[str]]:
+    """Run the visible tests against one service. Returns (passed, failed,
+    names of failed tests). Raises VisibleTestsDidNotRun when pytest did not
+    run, so "no output" can never be read as "nothing failed"."""
+    proc = subprocess.run(
+        [sys.executable, "-m", "pytest", *paths, "-q", "-p", "no:cacheprovider", "-rf"],
+        cwd=ROOT, env={**os.environ, "SERVICE_DIR": str(service_dir)},
         capture_output=True, text=True,
-    ).stdout
-    passed = int(m.group(1)) if (m := re.search(r"(\d+) passed", out)) else 0
-    failed = int(m.group(1)) if (m := re.search(r"(\d+) failed", out)) else 0
-    names = re.findall(r"FAILED tests_visible/test_service.py::(\w+)", out)
+    )
+    out = proc.stdout
+    summary = out.strip().splitlines()[-1] if out.strip() else ""
+    passed = int(m.group(1)) if (m := re.search(r"(\d+) passed", summary)) else 0
+    failed = int(m.group(1)) if (m := re.search(r"(\d+) failed", summary)) else 0
+    errors = int(m.group(1)) if (m := re.search(r"(\d+) errors?\b", summary)) else 0
+    # pytest exits 0 when all passed and 1 when some failed; anything else
+    # (2 interrupted, 3 internal error, 4 usage, 5 no tests) or no counted
+    # tests means there is no result.
+    if errors or passed + failed == 0 or proc.returncode != int(failed > 0):
+        tail = "\n".join((out + proc.stderr).strip().splitlines()[-8:])
+        raise VisibleTestsDidNotRun(
+            f"Invalid pytest result for {service_dir} (exit {proc.returncode}) with {sys.executable}. "
+            f"\n{tail}")
+    names = re.findall(r"(?:FAILED|ERROR) \S+::(\w+)", out)
     return passed, failed, names
+
+
+def versions() -> list[tuple[str, Path]]:
+    found = [("service (reference)", ROOT / "service")]
+    found += [(p.name, p) for p in sorted((ROOT / "variants").iterdir()) if (p / "app.py").exists()]
+    return sorted(found, key=lambda v: ("broken" in v[0], v[0]))
+
+
+def evaluate(version, seeds):
+    name, path = version
+    print(f"== {name}", flush=True)
+    return name, visible_tests(path), run_suite(path, seeds=seeds)
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--seeds", type=int, default=20)
+    ap.add_argument("--json", type=Path, help="write per-version client histories and fault traces")
+    ap.add_argument("--jobs", type=int, default=1)
     args = ap.parse_args()
+    if args.jobs < 1 or args.seeds < 0:
+        ap.error("jobs must be positive and seeds nonnegative")
+    try:
+        import pytest  # noqa: F401
+    except ImportError:
+        print(f"pytest is not installed for {sys.executable}; activate the venv or "
+              "pip install -r requirements.txt")
+        return 2
 
-    variants = sorted((ROOT / "variants").iterdir(), key=lambda p: (not p.name.startswith("correct"), p.name))
     rows, ok = [], True
-    visible_missed = 0
-    for v in variants:
-        print(f"== {v.name}", flush=True)
-        vp, vf, vnames = visible_tests(v)
-        results = run_suite(v, seeds=args.seeds)
-        bad = [r for r in results if not r.ok]
-        rules = Counter(viol.rule for r in bad for viol in r.violations)
-        first = bad[0] if bad else None
-        expect_pass = v.name.startswith("correct")
-        checker_right = (not bad) if expect_pass else bool(bad)
+    visible_missed = harness_errors = 0
+    broken_total = 0
+    with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+        try:
+            evaluations = list(pool.map(lambda version: evaluate(version, args.seeds), versions()))
+        except VisibleTestsDidNotRun as exc:
+            print(f"INVALID: {exc}", file=sys.stderr)
+            return 2
+    if args.json:
+        args.json.parent.mkdir(parents=True, exist_ok=True)
+        report = {name: {"visible_passed": vp, "visible_failed": vf, "failed_tests": names,
+                         "runs": [r.report() for r in runs]}
+                  for name, (vp, vf, names), runs in evaluations}
+        args.json.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    invalid = 0
+    for name, (vp, vf, vnames), results in evaluations:
+        valid = sum(r.outcome != "INVALID" for r in results)
+        invalid += len(results) - valid
+        failing = [r for r in results if r.broke_rule]
+        rules = Counter(v.rule for r in failing for v in r.violations)
+        harness_errors += sum(r.has("harness") for r in results)
+        service_errors = sum(r.has("service") for r in results)
+        first = failing[0] if failing else None
+        broken = name.startswith("broken")
+        if broken:
+            broken_total += 1
+            want = EXPECTED.get(name)
+            caught_for_reason = sum(any(v.rule == want for v in r.violations) for r in failing)
+            checker_right = caught_for_reason > 0
+            expected_cell = f"{want} in {caught_for_reason}/{valid}"
+            if vf == 0:
+                visible_missed += 1
+        else:
+            checker_right = vf == 0 and all(r.ok for r in results)
+            expected_cell = "-"
         ok &= checker_right
-        if not expect_pass and vf == 0:
-            visible_missed += 1
-        rows.append((v.name, "correct" if expect_pass else "broken",
-                     "pass" if vf == 0 else f"FAIL ({vf}: {', '.join(vnames)})",
-                     f"{len(results) - len(bad)}/{len(results)}",
-                     ", ".join(f"{k} x{n}" for k, n in rules.most_common()) or "-",
-                     f"{first.schedule.name} (seed {first.seed})" if first else "-",
-                     "yes" if checker_right else "NO"))
-        print(f"   visible: {vp} passed, {vf} failed; checker: {len(results) - len(bad)}/{len(results)} runs clean",
+        rows.append((
+            name, "broken" if broken else "correct",
+            "pass" if vf == 0 else f"FAIL ({vf}: {', '.join(vnames)})",
+            f"{len(failing)}/{valid}",
+            expected_cell,
+            ", ".join(f"{k} x{n}" for k, n in rules.most_common()) or "-",
+            f"{first.schedule.name} (seed {first.seed})" if first else "-",
+            str(service_errors),
+            "INVALID" if valid != len(results) else "yes" if checker_right else "NO",
+        ))
+        print(f"   visible: {vp} passed, {vf} failed; checker: {len(failing)}/{valid} runs broke a rule",
               flush=True)
-    ok &= visible_missed > 0
+    ok &= visible_missed > 0 and invalid == 0
 
     lines = [
         "# Week 1 validation", "",
-        f"Seeded runs per version: {len(named_schedules_count())} named scenarios + {args.seeds} seeds.", "",
-        "| Version | Kind | Visible tests | Checker runs clean | Violations found | First failing run | Checker right? |",
-        "|---|---|---|---|---|---|---|",
+        f"Runs per version: {len(named_schedules())} named scenarios + {args.seeds} seeded schedules.",
+        "\"Detection rate\" is the share of valid runs that broke a safety or liveness rule "
+        "(liveness includes a service that would not come back up after a fault). "
+        "\"Caught for its bug\" counts runs that broke the rule the version was written to break.", "",
+        "| Version | Kind | Visible tests | Detection rate | Caught for its bug | Violations found "
+        "| First failing run | Runs with service errors | Checker right? |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     lines += ["| " + " | ".join(r) + " |" for r in rows]
-    broken_total = sum(1 for r in rows if r[1] == "broken")
     lines += ["", f"Visible tests missed {visible_missed} of {broken_total} broken versions.",
-              f"Week 1 check: **{'PASS' if ok else 'FAIL'}**", ""]
+              f"Harness errors: {harness_errors}. Invalid runs: {invalid}.",
+              f"Week 1 check: **{'INVALID' if invalid else 'PASS' if ok else 'FAIL'}**", ""]
     out = ROOT / "results" / "week1_validation.md"
     out.parent.mkdir(exist_ok=True)
-    out.write_text("\n".join(lines))
+    out.write_text("\n".join(lines), encoding="utf-8")
     print("\n".join(lines))
-    return 0 if ok else 1
-
-
-def named_schedules_count():
-    from harness.faults import named_schedules
-    return named_schedules()
+    return 2 if invalid else 0 if ok else 1
 
 
 if __name__ == "__main__":

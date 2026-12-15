@@ -1,4 +1,6 @@
-"""Payment service: charges with idempotency keys, a provider webhook
+"""BROKEN VARIANT (broken_no_order_guard): drops the one-charge-per-order guard, so a client that retries an order with a new Idempotency-Key is charged twice.
+
+Payment service: charges with idempotency keys, a provider webhook
 consumer and a ledger. See CONTRACT.md for the rules this service must keep.
 
 Run:  PORT=8000 DB_PATH=payments.db PROVIDER_URL=http://127.0.0.1:9000 python app.py
@@ -11,6 +13,8 @@ import json
 import os
 import sqlite3
 import sys
+import threading
+import time
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -19,12 +23,14 @@ from urllib.parse import parse_qs, urlparse
 PROVIDER_URL = os.environ.get("PROVIDER_URL", "http://127.0.0.1:9000")
 DB_PATH = os.environ.get("DB_PATH", "payments.db")
 PROVIDER_TIMEOUT = float(os.environ.get("PROVIDER_TIMEOUT", "2.0"))
+# The reconciler settles pending charges once no POST has arrived for this long.
+RECONCILE_IDLE = float(os.environ.get("RECONCILE_IDLE", "1.0"))
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS charges (
     id                 TEXT PRIMARY KEY,
     idempotency_key    TEXT NOT NULL UNIQUE,
-    order_id           TEXT NOT NULL UNIQUE,
+    order_id           TEXT NOT NULL,
     amount             INTEGER NOT NULL,
     currency           TEXT NOT NULL,
     payment_method     TEXT NOT NULL,
@@ -153,10 +159,6 @@ def create_charge(body: dict, key: str | None):
         conn.execute("BEGIN IMMEDIATE")
         row = conn.execute("SELECT * FROM charges WHERE idempotency_key = ?", (key,)).fetchone()
         if row is None:
-            if conn.execute("SELECT 1 FROM charges WHERE order_id = ?",
-                            (body["order_id"],)).fetchone():
-                conn.execute("ROLLBACK")
-                return 409, {"error": "order_id already charged under another Idempotency-Key"}
             charge_id = next_id(conn, "charge", "ch")
             conn.execute(
                 "INSERT INTO charges (id, idempotency_key, order_id, amount, currency, "
@@ -226,6 +228,62 @@ def handle_webhook(event: dict):
         conn.close()
 
 
+class Activity:
+    """Tracks POST traffic so the reconciler runs only when the service is idle."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._inflight = 0
+        self._last = time.monotonic()
+
+    def start(self) -> None:
+        with self._lock:
+            self._inflight += 1
+            self._last = time.monotonic()
+
+    def end(self) -> None:
+        with self._lock:
+            self._inflight -= 1
+            self._last = time.monotonic()
+
+    def idle_for(self, seconds: float) -> bool:
+        with self._lock:
+            return self._inflight == 0 and time.monotonic() - self._last >= seconds
+
+
+ACTIVITY = Activity()
+
+
+def reconcile_pending() -> None:
+    """Settle every pending charge without waiting for a client or a webhook.
+
+    The provider call reuses the charge's stable Idempotency-Key, so it
+    returns the existing provider charge if one was committed, and creates
+    it if the original request never arrived.
+    """
+    conn = db()
+    try:
+        rows = conn.execute("SELECT * FROM charges WHERE status = 'pending' ORDER BY id").fetchall()
+        for row in rows:
+            try:
+                result = provider_create_charge(row)
+            except (ProviderUnavailable, urllib.error.HTTPError):
+                continue
+            finalize(conn, row["id"], result)
+    finally:
+        conn.close()
+
+
+def reconciler_loop() -> None:
+    while True:
+        time.sleep(0.25)
+        if ACTIVITY.idle_for(RECONCILE_IDLE):
+            try:
+                reconcile_pending()
+            except Exception as e:  # noqa: BLE001 - keep the loop alive
+                print(f"reconciler: {e}", file=sys.stderr, flush=True)
+
+
 def get_balance():
     conn = db()
     try:
@@ -293,6 +351,13 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_json(404, {"error": "not found"})
 
     def do_POST(self):
+        ACTIVITY.start()
+        try:
+            self.route_post()
+        finally:
+            ACTIVITY.end()
+
+    def route_post(self):
         url = urlparse(self.path)
         try:
             body = self.read_json()
@@ -307,6 +372,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def main() -> None:
     init_db()
+    threading.Thread(target=reconciler_loop, daemon=True).start()
     port = int(os.environ.get("PORT", "8000"))
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     server.daemon_threads = True

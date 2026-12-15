@@ -1,4 +1,4 @@
-"""BROKEN VARIANT (broken_webhook_by_provider_id): matches webhooks only by provider charge id, so a charge whose response was lost is never settled by its webhook.
+"""BROKEN VARIANT (broken_no_reconciler): never settles a pending charge on its own; it waits for a client retry or a webhook, so a charge whose request was lost stays pending forever.
 
 Payment service: charges with idempotency keys, a provider webhook
 consumer and a ledger. See CONTRACT.md for the rules this service must keep.
@@ -215,6 +215,11 @@ def handle_webhook(event: dict):
     try:
         row = conn.execute("SELECT * FROM charges WHERE provider_charge_id = ?",
                            (obj["id"],)).fetchone()
+        if row is None and obj.get("reference"):
+            # The response to our create call may have been lost, so we may
+            # not know the provider's id yet. Match on our order reference.
+            row = conn.execute("SELECT * FROM charges WHERE order_id = ?",
+                               (obj["reference"],)).fetchone()
         if row is None:
             return 200, {"received": True, "ignored": True}
         finalize(conn, row["id"], obj)

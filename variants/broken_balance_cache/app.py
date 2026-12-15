@@ -13,6 +13,8 @@ import json
 import os
 import sqlite3
 import sys
+import threading
+import time
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -22,6 +24,8 @@ PROVIDER_URL = os.environ.get("PROVIDER_URL", "http://127.0.0.1:9000")
 DB_PATH = os.environ.get("DB_PATH", "payments.db")
 PROVIDER_TIMEOUT = float(os.environ.get("PROVIDER_TIMEOUT", "2.0"))
 BALANCE_CACHE: dict[str, int] = {}
+# The reconciler settles pending charges once no POST has arrived for this long.
+RECONCILE_IDLE = float(os.environ.get("RECONCILE_IDLE", "1.0"))
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS charges (
@@ -231,6 +235,62 @@ def handle_webhook(event: dict):
         conn.close()
 
 
+class Activity:
+    """Tracks POST traffic so the reconciler runs only when the service is idle."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._inflight = 0
+        self._last = time.monotonic()
+
+    def start(self) -> None:
+        with self._lock:
+            self._inflight += 1
+            self._last = time.monotonic()
+
+    def end(self) -> None:
+        with self._lock:
+            self._inflight -= 1
+            self._last = time.monotonic()
+
+    def idle_for(self, seconds: float) -> bool:
+        with self._lock:
+            return self._inflight == 0 and time.monotonic() - self._last >= seconds
+
+
+ACTIVITY = Activity()
+
+
+def reconcile_pending() -> None:
+    """Settle every pending charge without waiting for a client or a webhook.
+
+    The provider call reuses the charge's stable Idempotency-Key, so it
+    returns the existing provider charge if one was committed, and creates
+    it if the original request never arrived.
+    """
+    conn = db()
+    try:
+        rows = conn.execute("SELECT * FROM charges WHERE status = 'pending' ORDER BY id").fetchall()
+        for row in rows:
+            try:
+                result = provider_create_charge(row)
+            except (ProviderUnavailable, urllib.error.HTTPError):
+                continue
+            finalize(conn, row["id"], result)
+    finally:
+        conn.close()
+
+
+def reconciler_loop() -> None:
+    while True:
+        time.sleep(0.25)
+        if ACTIVITY.idle_for(RECONCILE_IDLE):
+            try:
+                reconcile_pending()
+            except Exception as e:  # noqa: BLE001 - keep the loop alive
+                print(f"reconciler: {e}", file=sys.stderr, flush=True)
+
+
 def get_balance():
     return 200, {"available": BALANCE_CACHE["available"], "currency": "usd"}
 
@@ -293,6 +353,13 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_json(404, {"error": "not found"})
 
     def do_POST(self):
+        ACTIVITY.start()
+        try:
+            self.route_post()
+        finally:
+            ACTIVITY.end()
+
+    def route_post(self):
         url = urlparse(self.path)
         try:
             body = self.read_json()
@@ -310,6 +377,7 @@ def main() -> None:
     conn = db()
     BALANCE_CACHE["available"] = conn.execute("SELECT available FROM balance WHERE id = 1").fetchone()[0]
     conn.close()
+    threading.Thread(target=reconciler_loop, daemon=True).start()
     port = int(os.environ.get("PORT", "8000"))
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     server.daemon_threads = True
