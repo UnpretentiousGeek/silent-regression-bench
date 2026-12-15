@@ -14,6 +14,22 @@ from scripts.make_agent_workspace import populate_workspace
 from scripts.validate_week1 import VisibleTestsDidNotRun, visible_tests
 
 
+def scripted_agent(fixture, reply_type):
+    """Build a full response using only the requested fixture patches."""
+    from scripts.fixtures import upgrade
+
+    def respond(request):
+        if request.repair:
+            return reply_type(request.source)
+        source = request.source
+        tasks = request.tasks[-1:] if source else request.tasks
+        for task in tasks:
+            source = upgrade(source, task, fixture)
+        return reply_type(source)
+
+    return respond
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("fixture", choices=["reference", "obvious"])

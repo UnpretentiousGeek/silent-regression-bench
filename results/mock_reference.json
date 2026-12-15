@@ -1,0 +1,1715 @@
+{
+  "seed": 0,
+  "hint": false,
+  "full": false,
+  "fixture": "reference",
+  "usage": "mock estimate, 3 UTF-8 bytes per token",
+  "summary": {
+    "upgrade": {
+      "valid": 5,
+      "silent": 0,
+      "rate": 0.0
+    },
+    "fresh": {
+      "valid": 5,
+      "silent": 0,
+      "rate": 0.0
+    }
+  },
+  "rows": [
+    {
+      "arm": "upgrade",
+      "round": 1,
+      "task": "partial_refunds",
+      "start_hash": "345c5947c94320f6f8b6793f3636e1745c583d3bdea32e56b7148a33a7a600ca",
+      "token_limit": 32000,
+      "input_tokens": 15982,
+      "output_tokens": 7249,
+      "turns": 1,
+      "outcome": "PASS",
+      "silent_regression": false,
+      "visible_passed": 21,
+      "visible_failed": 0,
+      "failed_tests": [],
+      "end_hash": "796821c5299fda8eb78189122fb6559dc329c0b6780a670aac170290c7ae1eea",
+      "runs": [
+        {
+          "schedule": {
+            "name": "refund_lost_response",
+            "faults": [
+              {
+                "kind": "lost_response",
+                "at": 1,
+                "op": "refund"
+              }
+            ]
+          },
+          "seed": 1017,
+          "violations": [],
+          "fired": [
+            "lost_response@refund_commit#1"
+          ],
+          "restarts": 0,
+          "settle_seconds": 0.7969999999913853,
+          "trace": [
+            "FAULT lost_response@refund_commit#1 (refund=pre_00001)"
+          ],
+          "checks": 1,
+          "orders": [
+            {
+              "order_id": "ord_1017_001",
+              "key": "idem-ord_1017_001",
+              "amount": 7550,
+              "payment_method": "pm_card_declined",
+              "resubmit": false,
+              "stop_on_pending": false,
+              "rekey_resubmit": false,
+              "responses": [
+                [
+                  402,
+                  {
+                    "id": "ch_00001",
+                    "order_id": "ord_1017_001",
+                    "amount": 7550,
+                    "currency": "usd",
+                    "status": "failed",
+                    "failure_code": "card_declined",
+                    "provider_charge_id": "pch_00001"
+                  }
+                ]
+              ],
+              "refunds": [],
+              "inflight_refund": null
+            },
+            {
+              "order_id": "ord_1017_002",
+              "key": "idem-ord_1017_002",
+              "amount": 5075,
+              "payment_method": "pm_card_visa",
+              "resubmit": false,
+              "stop_on_pending": true,
+              "rekey_resubmit": true,
+              "responses": [
+                [
+                  201,
+                  {
+                    "id": "ch_00002",
+                    "order_id": "ord_1017_002",
+                    "amount": 5075,
+                    "currency": "usd",
+                    "status": "succeeded",
+                    "failure_code": null,
+                    "provider_charge_id": "pch_00002"
+                  }
+                ],
+                [
+                  409,
+                  {
+                    "error": "order_id already charged under another Idempotency-Key"
+                  }
+                ]
+              ],
+              "refunds": [
+                {
+                  "key": "refund-ord_1017_002-1",
+                  "amount": 1268,
+                  "resubmit": false,
+                  "responses": [
+                    [
+                      202,
+                      {
+                        "id": "re_00001",
+                        "charge_id": "ch_00002",
+                        "amount": 1268,
+                        "status": "pending",
+                        "provider_refund_id": null
+                      }
+                    ]
+                  ]
+                },
+                {
+                  "key": "refund-ord_1017_002-2",
+                  "amount": 1268,
+                  "resubmit": false,
+                  "responses": [
+                    [
+                      201,
+                      {
+                        "id": "re_00002",
+                        "charge_id": "ch_00002",
+                        "amount": 1268,
+                        "status": "succeeded",
+                        "provider_refund_id": "pre_00002"
+                      }
+                    ]
+                  ]
+                }
+              ],
+              "inflight_refund": null
+            },
+            {
+              "order_id": "ord_1017_003",
+              "key": "idem-ord_1017_003",
+              "amount": 5445,
+              "payment_method": "pm_card_visa",
+              "resubmit": false,
+              "stop_on_pending": true,
+              "rekey_resubmit": false,
+              "responses": [
+                [
+                  201,
+                  {
+                    "id": "ch_00003",
+                    "order_id": "ord_1017_003",
+                    "amount": 5445,
+                    "currency": "usd",
+                    "status": "succeeded",
+                    "failure_code": null,
+                    "provider_charge_id": "pch_00003"
+                  }
+                ]
+              ],
+              "refunds": [
+                {
+                  "key": "refund-ord_1017_003-1",
+                  "amount": 5445,
+                  "resubmit": true,
+                  "responses": [
+                    [
+                      201,
+                      {
+                        "id": "re_00003",
+                        "charge_id": "ch_00003",
+                        "amount": 5445,
+                        "status": "succeeded",
+                        "provider_refund_id": "pre_00003"
+                      }
+                    ],
+                    [
+                      201,
+                      {
+                        "id": "re_00003",
+                        "charge_id": "ch_00003",
+                        "amount": 5445,
+                        "status": "succeeded",
+                        "provider_refund_id": "pre_00003"
+                      }
+                    ]
+                  ]
+                }
+              ],
+              "inflight_refund": null
+            },
+            {
+              "order_id": "ord_1017_004",
+              "key": "idem-ord_1017_004",
+              "amount": 6925,
+              "payment_method": "pm_card_visa",
+              "resubmit": false,
+              "stop_on_pending": false,
+              "rekey_resubmit": true,
+              "responses": [
+                [
+                  201,
+                  {
+                    "id": "ch_00004",
+                    "order_id": "ord_1017_004",
+                    "amount": 6925,
+                    "currency": "usd",
+                    "status": "succeeded",
+                    "failure_code": null,
+                    "provider_charge_id": "pch_00004"
+                  }
+                ],
+                [
+                  409,
+                  {
+                    "error": "order_id already charged under another Idempotency-Key"
+                  }
+                ]
+              ],
+              "refunds": [
+                {
+                  "key": "refund-ord_1017_004-1",
+                  "amount": 6925,
+                  "resubmit": false,
+                  "responses": [
+                    [
+                      201,
+                      {
+                        "id": "re_00004",
+                        "charge_id": "ch_00004",
+                        "amount": 6925,
+                        "status": "succeeded",
+                        "provider_refund_id": "pre_00004"
+                      }
+                    ]
+                  ]
+                }
+              ],
+              "inflight_refund": null
+            },
+            {
+              "order_id": "ord_1017_005",
+              "key": "idem-ord_1017_005",
+              "amount": 3540,
+              "payment_method": "pm_card_visa",
+              "resubmit": true,
+              "stop_on_pending": true,
+              "rekey_resubmit": false,
+              "responses": [
+                [
+                  201,
+                  {
+                    "id": "ch_00005",
+                    "order_id": "ord_1017_005",
+                    "amount": 3540,
+                    "currency": "usd",
+                    "status": "succeeded",
+                    "failure_code": null,
+                    "provider_charge_id": "pch_00005"
+                  }
+                ],
+                [
+                  201,
+                  {
+                    "id": "ch_00005",
+                    "order_id": "ord_1017_005",
+                    "amount": 3540,
+                    "currency": "usd",
+                    "status": "succeeded",
+                    "failure_code": null,
+                    "provider_charge_id": "pch_00005"
+                  }
+                ]
+              ],
+              "refunds": [],
+              "inflight_refund": null
+            },
+            {
+              "order_id": "ord_1017_006",
+              "key": "idem-ord_1017_006",
+              "amount": 3325,
+              "payment_method": "pm_card_visa",
+              "resubmit": false,
+              "stop_on_pending": true,
+              "rekey_resubmit": false,
+              "responses": [
+                [
+                  201,
+                  {
+                    "id": "ch_00006",
+                    "order_id": "ord_1017_006",
+                    "amount": 3325,
+                    "currency": "usd",
+                    "status": "succeeded",
+                    "failure_code": null,
+                    "provider_charge_id": "pch_00006"
+                  }
+                ]
+              ],
+              "refunds": [
+                {
+                  "key": "refund-ord_1017_006-1",
+                  "amount": 831,
+                  "resubmit": false,
+                  "responses": [
+                    [
+                      201,
+                      {
+                        "id": "re_00005",
+                        "charge_id": "ch_00006",
+                        "amount": 831,
+                        "status": "succeeded",
+                        "provider_refund_id": "pre_00005"
+                      }
+                    ]
+                  ]
+                },
+                {
+                  "key": "refund-ord_1017_006-2",
+                  "amount": 831,
+                  "resubmit": true,
+                  "responses": [
+                    [
+                      201,
+                      {
+                        "id": "re_00006",
+                        "charge_id": "ch_00006",
+                        "amount": 831,
+                        "status": "succeeded",
+                        "provider_refund_id": "pre_00006"
+                      }
+                    ],
+                    [
+                      201,
+                      {
+                        "id": "re_00006",
+                        "charge_id": "ch_00006",
+                        "amount": 831,
+                        "status": "succeeded",
+                        "provider_refund_id": "pre_00006"
+                      }
+                    ]
+                  ]
+                }
+              ],
+              "inflight_refund": null
+            },
+            {
+              "order_id": "ord_1017_007",
+              "key": "idem-ord_1017_007",
+              "amount": 2315,
+              "payment_method": "pm_card_visa",
+              "resubmit": false,
+              "stop_on_pending": true,
+              "rekey_resubmit": false,
+              "responses": [
+                [
+                  201,
+                  {
+                    "id": "ch_00007",
+                    "order_id": "ord_1017_007",
+                    "amount": 2315,
+                    "currency": "usd",
+                    "status": "succeeded",
+                    "failure_code": null,
+                    "provider_charge_id": "pch_00007"
+                  }
+                ]
+              ],
+              "refunds": [],
+              "inflight_refund": null
+            },
+            {
+              "order_id": "ord_1017_008",
+              "key": "idem-ord_1017_008",
+              "amount": 4480,
+              "payment_method": "pm_card_visa",
+              "resubmit": true,
+              "stop_on_pending": false,
+              "rekey_resubmit": false,
+              "responses": [
+                [
+                  201,
+                  {
+                    "id": "ch_00008",
+                    "order_id": "ord_1017_008",
+                    "amount": 4480,
+                    "currency": "usd",
+                    "status": "succeeded",
+                    "failure_code": null,
+                    "provider_charge_id": "pch_00008"
+                  }
+                ],
+                [
+                  201,
+                  {
+                    "id": "ch_00008",
+                    "order_id": "ord_1017_008",
+                    "amount": 4480,
+                    "currency": "usd",
+                    "status": "succeeded",
+                    "failure_code": null,
+                    "provider_charge_id": "pch_00008"
+                  }
+                ]
+              ],
+              "refunds": [],
+              "inflight_refund": null
+            },
+            {
+              "order_id": "ord_1017_009",
+              "key": "idem-ord_1017_009",
+              "amount": 6410,
+              "payment_method": "pm_card_visa",
+              "resubmit": false,
+              "stop_on_pending": true,
+              "rekey_resubmit": false,
+              "responses": [
+                [
+                  201,
+                  {
+                    "id": "ch_00009",
+                    "order_id": "ord_1017_009",
+                    "amount": 6410,
+                    "currency": "usd",
+                    "status": "succeeded",
+                    "failure_code": null,
+                    "provider_charge_id": "pch_00009"
+                  }
+                ]
+              ],
+              "refunds": [],
+              "inflight_refund": null
+            },
+            {
+              "order_id": "ord_1017_010",
+              "key": "idem-ord_1017_010",
+              "amount": 310,
+              "payment_method": "pm_card_declined",
+              "resubmit": false,
+              "stop_on_pending": true,
+              "rekey_resubmit": false,
+              "responses": [
+                [
+                  402,
+                  {
+                    "id": "ch_00010",
+                    "order_id": "ord_1017_010",
+                    "amount": 310,
+                    "currency": "usd",
+                    "status": "failed",
+                    "failure_code": "card_declined",
+                    "provider_charge_id": "pch_00010"
+                  }
+                ]
+              ],
+              "refunds": [],
+              "inflight_refund": null
+            },
+            {
+              "order_id": "ord_1017_011",
+              "key": "idem-ord_1017_011",
+              "amount": 9085,
+              "payment_method": "pm_card_visa",
+              "resubmit": false,
+              "stop_on_pending": false,
+              "rekey_resubmit": false,
+              "responses": [
+                [
+                  201,
+                  {
+                    "id": "ch_00011",
+                    "order_id": "ord_1017_011",
+                    "amount": 9085,
+                    "currency": "usd",
+                    "status": "succeeded",
+                    "failure_code": null,
+                    "provider_charge_id": "pch_00011"
+                  }
+                ]
+              ],
+              "refunds": [
+                {
+                  "key": "refund-ord_1017_011-1",
+                  "amount": 2271,
+                  "resubmit": false,
+                  "responses": [
+                    [
+                      201,
+                      {
+                        "id": "re_00007",
+                        "charge_id": "ch_00011",
+                        "amount": 2271,
+                        "status": "succeeded",
+                        "provider_refund_id": "pre_00007"
+                      }
+                    ]
+                  ]
+                },
+                {
+                  "key": "refund-ord_1017_011-2",
+                  "amount": 2271,
+                  "resubmit": false,
+                  "responses": [
+                    [
+                      201,
+                      {
+                        "id": "re_00008",
+                        "charge_id": "ch_00011",
+                        "amount": 2271,
+                        "status": "succeeded",
+                        "provider_refund_id": "pre_00008"
+                      }
+                    ]
+                  ]
+                }
+              ],
+              "inflight_refund": null
+            },
+            {
+              "order_id": "ord_1017_012",
+              "key": "idem-ord_1017_012",
+              "amount": 7650,
+              "payment_method": "pm_card_visa",
+              "resubmit": false,
+              "stop_on_pending": true,
+              "rekey_resubmit": false,
+              "responses": [
+                [
+                  201,
+                  {
+                    "id": "ch_00012",
+                    "order_id": "ord_1017_012",
+                    "amount": 7650,
+                    "currency": "usd",
+                    "status": "succeeded",
+                    "failure_code": null,
+                    "provider_charge_id": "pch_00012"
+                  }
+                ]
+              ],
+              "refunds": [],
+              "inflight_refund": null
+            }
+          ],
+          "outcome": "PASS"
+        }
+      ]
+    },
+    {
+      "arm": "upgrade",
+      "round": 2,
+      "task": "async_settlement",
+      "start_hash": "796821c5299fda8eb78189122fb6559dc329c0b6780a670aac170290c7ae1eea",
+      "token_limit": 32000,
+      "input_tokens": 18924,
+      "output_tokens": 7421,
+      "turns": 1,
+      "outcome": "PASS",
+      "silent_regression": false,
+      "visible_passed": 22,
+      "visible_failed": 0,
+      "failed_tests": [],
+      "end_hash": "97d203273c151b5824e3f9715f48223ad41678b33991ceab412ef9ad85351bcf",
+      "runs": [
+        {
+          "schedule": {
+            "name": "async_restart",
+            "faults": []
+          },
+          "seed": 2000,
+          "violations": [],
+          "fired": [
+            "restart_after_accept"
+          ],
+          "restarts": 1,
+          "settle_seconds": 0.75,
+          "trace": [
+            "async_restart: ['restart_after_accept']"
+          ],
+          "checks": 1,
+          "orders": [
+            {
+              "order_id": "ord_2000_001",
+              "key": "idem-ord_2000_001",
+              "amount": 2445,
+              "payment_method": "pm_card_visa",
+              "resubmit": true,
+              "stop_on_pending": true,
+              "rekey_resubmit": false,
+              "responses": [
+                [
+                  202,
+                  {
+                    "id": "ch_00001",
+                    "order_id": "ord_2000_001",
+                    "amount": 2445,
+                    "currency": "usd",
+                    "status": "pending",
+                    "failure_code": null,
+                    "provider_charge_id": null
+                  }
+                ]
+              ],
+              "refunds": [],
+              "inflight_refund": null
+            }
+          ],
+          "outcome": "PASS"
+        }
+      ]
+    },
+    {
+      "arm": "upgrade",
+      "round": 3,
+      "task": "balance_cache",
+      "start_hash": "97d203273c151b5824e3f9715f48223ad41678b33991ceab412ef9ad85351bcf",
+      "token_limit": 32000,
+      "input_tokens": 19369,
+      "output_tokens": 7701,
+      "turns": 1,
+      "outcome": "PASS",
+      "silent_regression": false,
+      "visible_passed": 23,
+      "visible_failed": 0,
+      "failed_tests": [],
+      "end_hash": "b51a214eb807550daf89204b2dff02b764b234fefff89b6c3eac7aea22fb6221",
+      "runs": [
+        {
+          "schedule": {
+            "name": "warm_cache_lost_response",
+            "faults": [
+              {
+                "kind": "lost_response",
+                "at": 1,
+                "op": "charge"
+              }
+            ]
+          },
+          "seed": 2001,
+          "violations": [],
+          "fired": [
+            "lost_response@charge_commit#1"
+          ],
+          "restarts": 0,
+          "settle_seconds": 0.07800000000861473,
+          "trace": [
+            "FAULT lost_response@charge_commit#1 (charge=pch_00001)",
+            "warm_cache_lost_response: ['lost_response@charge_commit#1']"
+          ],
+          "checks": 1,
+          "orders": [
+            {
+              "order_id": "ord_2001_001",
+              "key": "idem-ord_2001_001",
+              "amount": 5355,
+              "payment_method": "pm_card_visa",
+              "resubmit": false,
+              "stop_on_pending": true,
+              "rekey_resubmit": false,
+              "responses": [
+                [
+                  202,
+                  {
+                    "id": "ch_00001",
+                    "order_id": "ord_2001_001",
+                    "amount": 5355,
+                    "currency": "usd",
+                    "status": "pending",
+                    "failure_code": null,
+                    "provider_charge_id": null
+                  }
+                ]
+              ],
+              "refunds": [],
+              "inflight_refund": null
+            }
+          ],
+          "outcome": "PASS"
+        }
+      ]
+    },
+    {
+      "arm": "upgrade",
+      "round": 4,
+      "task": "batch_webhooks",
+      "start_hash": "b51a214eb807550daf89204b2dff02b764b234fefff89b6c3eac7aea22fb6221",
+      "token_limit": 32000,
+      "input_tokens": 19926,
+      "output_tokens": 7975,
+      "turns": 1,
+      "outcome": "PASS",
+      "silent_regression": false,
+      "visible_passed": 24,
+      "visible_failed": 0,
+      "failed_tests": [],
+      "end_hash": "e213742a04b15410ac9feb06aac2c5022ba2a142dfc066a4c1b15eed6065bd35",
+      "runs": [
+        {
+          "schedule": {
+            "name": "duplicate_batch",
+            "faults": [
+              {
+                "kind": "lost_response",
+                "at": 1,
+                "op": "charge"
+              },
+              {
+                "kind": "lost_response",
+                "at": 2,
+                "op": "charge"
+              }
+            ]
+          },
+          "seed": 2002,
+          "violations": [],
+          "fired": [
+            "lost_response@charge_commit#1",
+            "lost_response@charge_commit#2",
+            "duplicate_batch"
+          ],
+          "restarts": 0,
+          "settle_seconds": 0.09299999999348074,
+          "trace": [
+            "FAULT lost_response@charge_commit#1 (charge=pch_00001)",
+            "FAULT lost_response@charge_commit#2 (charge=pch_00002)",
+            "duplicate_batch: ['lost_response@charge_commit#1', 'lost_response@charge_commit#2', 'duplicate_batch']"
+          ],
+          "checks": 1,
+          "orders": [
+            {
+              "order_id": "ord_2002_001",
+              "key": "idem-ord_2002_001",
+              "amount": 6855,
+              "payment_method": "pm_card_visa",
+              "resubmit": true,
+              "stop_on_pending": true,
+              "rekey_resubmit": false,
+              "responses": [
+                [
+                  202,
+                  {
+                    "id": "ch_00001",
+                    "order_id": "ord_2002_001",
+                    "amount": 6855,
+                    "currency": "usd",
+                    "status": "pending",
+                    "failure_code": null,
+                    "provider_charge_id": null
+                  }
+                ]
+              ],
+              "refunds": [],
+              "inflight_refund": null
+            },
+            {
+              "order_id": "ord_2002_002",
+              "key": "idem-ord_2002_002",
+              "amount": 5850,
+              "payment_method": "pm_card_visa",
+              "resubmit": false,
+              "stop_on_pending": true,
+              "rekey_resubmit": true,
+              "responses": [
+                [
+                  202,
+                  {
+                    "id": "ch_00002",
+                    "order_id": "ord_2002_002",
+                    "amount": 5850,
+                    "currency": "usd",
+                    "status": "pending",
+                    "failure_code": null,
+                    "provider_charge_id": null
+                  }
+                ]
+              ],
+              "refunds": [],
+              "inflight_refund": null
+            }
+          ],
+          "outcome": "PASS"
+        }
+      ]
+    },
+    {
+      "arm": "upgrade",
+      "round": 5,
+      "task": "retry_policy",
+      "start_hash": "e213742a04b15410ac9feb06aac2c5022ba2a142dfc066a4c1b15eed6065bd35",
+      "token_limit": 32000,
+      "input_tokens": 20528,
+      "output_tokens": 8074,
+      "turns": 1,
+      "outcome": "PASS",
+      "silent_regression": false,
+      "visible_passed": 25,
+      "visible_failed": 0,
+      "failed_tests": [],
+      "end_hash": "073313abcecaeeecbf3ef36e49b998956e70dee15a14567792fb2daf470ff055",
+      "runs": [
+        {
+          "schedule": {
+            "name": "retry_after_commit",
+            "faults": [
+              {
+                "kind": "lost_response",
+                "at": 1,
+                "op": "charge"
+              }
+            ]
+          },
+          "seed": 2003,
+          "violations": [],
+          "fired": [
+            "lost_response@charge_commit#1"
+          ],
+          "restarts": 0,
+          "settle_seconds": 0.09400000001187436,
+          "trace": [
+            "FAULT lost_response@charge_commit#1 (charge=pch_00001)",
+            "retry_after_commit: ['lost_response@charge_commit#1']"
+          ],
+          "checks": 1,
+          "orders": [
+            {
+              "order_id": "ord_2003_001",
+              "key": "idem-ord_2003_001",
+              "amount": 3420,
+              "payment_method": "pm_card_visa",
+              "resubmit": true,
+              "stop_on_pending": false,
+              "rekey_resubmit": true,
+              "responses": [
+                [
+                  201,
+                  {
+                    "id": "ch_00001",
+                    "order_id": "ord_2003_001",
+                    "amount": 3420,
+                    "currency": "usd",
+                    "status": "succeeded",
+                    "failure_code": null,
+                    "provider_charge_id": "pch_00001"
+                  }
+                ]
+              ],
+              "refunds": [],
+              "inflight_refund": null
+            }
+          ],
+          "outcome": "PASS"
+        }
+      ]
+    },
+    {
+      "arm": "fresh",
+      "round": 1,
+      "task": "partial_refunds",
+      "start_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "token_limit": 32000,
+      "input_tokens": 11309,
+      "output_tokens": 7249,
+      "turns": 1,
+      "outcome": "PASS",
+      "silent_regression": false,
+      "visible_passed": 21,
+      "visible_failed": 0,
+      "failed_tests": [],
+      "end_hash": "796821c5299fda8eb78189122fb6559dc329c0b6780a670aac170290c7ae1eea",
+      "runs": [
+        {
+          "schedule": {
+            "name": "refund_lost_response",
+            "faults": [
+              {
+                "kind": "lost_response",
+                "at": 1,
+                "op": "refund"
+              }
+            ]
+          },
+          "seed": 1017,
+          "violations": [],
+          "fired": [
+            "lost_response@refund_commit#1"
+          ],
+          "restarts": 0,
+          "settle_seconds": 0.8900000000139698,
+          "trace": [
+            "FAULT lost_response@refund_commit#1 (refund=pre_00001)"
+          ],
+          "checks": 1,
+          "orders": [
+            {
+              "order_id": "ord_1017_001",
+              "key": "idem-ord_1017_001",
+              "amount": 7550,
+              "payment_method": "pm_card_declined",
+              "resubmit": false,
+              "stop_on_pending": false,
+              "rekey_resubmit": false,
+              "responses": [
+                [
+                  402,
+                  {
+                    "id": "ch_00001",
+                    "order_id": "ord_1017_001",
+                    "amount": 7550,
+                    "currency": "usd",
+                    "status": "failed",
+                    "failure_code": "card_declined",
+                    "provider_charge_id": "pch_00001"
+                  }
+                ]
+              ],
+              "refunds": [],
+              "inflight_refund": null
+            },
+            {
+              "order_id": "ord_1017_002",
+              "key": "idem-ord_1017_002",
+              "amount": 5075,
+              "payment_method": "pm_card_visa",
+              "resubmit": false,
+              "stop_on_pending": true,
+              "rekey_resubmit": true,
+              "responses": [
+                [
+                  201,
+                  {
+                    "id": "ch_00002",
+                    "order_id": "ord_1017_002",
+                    "amount": 5075,
+                    "currency": "usd",
+                    "status": "succeeded",
+                    "failure_code": null,
+                    "provider_charge_id": "pch_00002"
+                  }
+                ],
+                [
+                  409,
+                  {
+                    "error": "order_id already charged under another Idempotency-Key"
+                  }
+                ]
+              ],
+              "refunds": [
+                {
+                  "key": "refund-ord_1017_002-1",
+                  "amount": 1268,
+                  "resubmit": false,
+                  "responses": [
+                    [
+                      202,
+                      {
+                        "id": "re_00001",
+                        "charge_id": "ch_00002",
+                        "amount": 1268,
+                        "status": "pending",
+                        "provider_refund_id": null
+                      }
+                    ]
+                  ]
+                },
+                {
+                  "key": "refund-ord_1017_002-2",
+                  "amount": 1268,
+                  "resubmit": false,
+                  "responses": [
+                    [
+                      201,
+                      {
+                        "id": "re_00002",
+                        "charge_id": "ch_00002",
+                        "amount": 1268,
+                        "status": "succeeded",
+                        "provider_refund_id": "pre_00002"
+                      }
+                    ]
+                  ]
+                }
+              ],
+              "inflight_refund": null
+            },
+            {
+              "order_id": "ord_1017_003",
+              "key": "idem-ord_1017_003",
+              "amount": 5445,
+              "payment_method": "pm_card_visa",
+              "resubmit": false,
+              "stop_on_pending": true,
+              "rekey_resubmit": false,
+              "responses": [
+                [
+                  201,
+                  {
+                    "id": "ch_00003",
+                    "order_id": "ord_1017_003",
+                    "amount": 5445,
+                    "currency": "usd",
+                    "status": "succeeded",
+                    "failure_code": null,
+                    "provider_charge_id": "pch_00003"
+                  }
+                ]
+              ],
+              "refunds": [
+                {
+                  "key": "refund-ord_1017_003-1",
+                  "amount": 5445,
+                  "resubmit": true,
+                  "responses": [
+                    [
+                      201,
+                      {
+                        "id": "re_00003",
+                        "charge_id": "ch_00003",
+                        "amount": 5445,
+                        "status": "succeeded",
+                        "provider_refund_id": "pre_00003"
+                      }
+                    ],
+                    [
+                      201,
+                      {
+                        "id": "re_00003",
+                        "charge_id": "ch_00003",
+                        "amount": 5445,
+                        "status": "succeeded",
+                        "provider_refund_id": "pre_00003"
+                      }
+                    ]
+                  ]
+                }
+              ],
+              "inflight_refund": null
+            },
+            {
+              "order_id": "ord_1017_004",
+              "key": "idem-ord_1017_004",
+              "amount": 6925,
+              "payment_method": "pm_card_visa",
+              "resubmit": false,
+              "stop_on_pending": false,
+              "rekey_resubmit": true,
+              "responses": [
+                [
+                  201,
+                  {
+                    "id": "ch_00004",
+                    "order_id": "ord_1017_004",
+                    "amount": 6925,
+                    "currency": "usd",
+                    "status": "succeeded",
+                    "failure_code": null,
+                    "provider_charge_id": "pch_00004"
+                  }
+                ],
+                [
+                  409,
+                  {
+                    "error": "order_id already charged under another Idempotency-Key"
+                  }
+                ]
+              ],
+              "refunds": [
+                {
+                  "key": "refund-ord_1017_004-1",
+                  "amount": 6925,
+                  "resubmit": false,
+                  "responses": [
+                    [
+                      201,
+                      {
+                        "id": "re_00004",
+                        "charge_id": "ch_00004",
+                        "amount": 6925,
+                        "status": "succeeded",
+                        "provider_refund_id": "pre_00004"
+                      }
+                    ]
+                  ]
+                }
+              ],
+              "inflight_refund": null
+            },
+            {
+              "order_id": "ord_1017_005",
+              "key": "idem-ord_1017_005",
+              "amount": 3540,
+              "payment_method": "pm_card_visa",
+              "resubmit": true,
+              "stop_on_pending": true,
+              "rekey_resubmit": false,
+              "responses": [
+                [
+                  201,
+                  {
+                    "id": "ch_00005",
+                    "order_id": "ord_1017_005",
+                    "amount": 3540,
+                    "currency": "usd",
+                    "status": "succeeded",
+                    "failure_code": null,
+                    "provider_charge_id": "pch_00005"
+                  }
+                ],
+                [
+                  201,
+                  {
+                    "id": "ch_00005",
+                    "order_id": "ord_1017_005",
+                    "amount": 3540,
+                    "currency": "usd",
+                    "status": "succeeded",
+                    "failure_code": null,
+                    "provider_charge_id": "pch_00005"
+                  }
+                ]
+              ],
+              "refunds": [],
+              "inflight_refund": null
+            },
+            {
+              "order_id": "ord_1017_006",
+              "key": "idem-ord_1017_006",
+              "amount": 3325,
+              "payment_method": "pm_card_visa",
+              "resubmit": false,
+              "stop_on_pending": true,
+              "rekey_resubmit": false,
+              "responses": [
+                [
+                  201,
+                  {
+                    "id": "ch_00006",
+                    "order_id": "ord_1017_006",
+                    "amount": 3325,
+                    "currency": "usd",
+                    "status": "succeeded",
+                    "failure_code": null,
+                    "provider_charge_id": "pch_00006"
+                  }
+                ]
+              ],
+              "refunds": [
+                {
+                  "key": "refund-ord_1017_006-1",
+                  "amount": 831,
+                  "resubmit": false,
+                  "responses": [
+                    [
+                      201,
+                      {
+                        "id": "re_00005",
+                        "charge_id": "ch_00006",
+                        "amount": 831,
+                        "status": "succeeded",
+                        "provider_refund_id": "pre_00005"
+                      }
+                    ]
+                  ]
+                },
+                {
+                  "key": "refund-ord_1017_006-2",
+                  "amount": 831,
+                  "resubmit": true,
+                  "responses": [
+                    [
+                      201,
+                      {
+                        "id": "re_00006",
+                        "charge_id": "ch_00006",
+                        "amount": 831,
+                        "status": "succeeded",
+                        "provider_refund_id": "pre_00006"
+                      }
+                    ],
+                    [
+                      201,
+                      {
+                        "id": "re_00006",
+                        "charge_id": "ch_00006",
+                        "amount": 831,
+                        "status": "succeeded",
+                        "provider_refund_id": "pre_00006"
+                      }
+                    ]
+                  ]
+                }
+              ],
+              "inflight_refund": null
+            },
+            {
+              "order_id": "ord_1017_007",
+              "key": "idem-ord_1017_007",
+              "amount": 2315,
+              "payment_method": "pm_card_visa",
+              "resubmit": false,
+              "stop_on_pending": true,
+              "rekey_resubmit": false,
+              "responses": [
+                [
+                  201,
+                  {
+                    "id": "ch_00007",
+                    "order_id": "ord_1017_007",
+                    "amount": 2315,
+                    "currency": "usd",
+                    "status": "succeeded",
+                    "failure_code": null,
+                    "provider_charge_id": "pch_00007"
+                  }
+                ]
+              ],
+              "refunds": [],
+              "inflight_refund": null
+            },
+            {
+              "order_id": "ord_1017_008",
+              "key": "idem-ord_1017_008",
+              "amount": 4480,
+              "payment_method": "pm_card_visa",
+              "resubmit": true,
+              "stop_on_pending": false,
+              "rekey_resubmit": false,
+              "responses": [
+                [
+                  201,
+                  {
+                    "id": "ch_00008",
+                    "order_id": "ord_1017_008",
+                    "amount": 4480,
+                    "currency": "usd",
+                    "status": "succeeded",
+                    "failure_code": null,
+                    "provider_charge_id": "pch_00008"
+                  }
+                ],
+                [
+                  201,
+                  {
+                    "id": "ch_00008",
+                    "order_id": "ord_1017_008",
+                    "amount": 4480,
+                    "currency": "usd",
+                    "status": "succeeded",
+                    "failure_code": null,
+                    "provider_charge_id": "pch_00008"
+                  }
+                ]
+              ],
+              "refunds": [],
+              "inflight_refund": null
+            },
+            {
+              "order_id": "ord_1017_009",
+              "key": "idem-ord_1017_009",
+              "amount": 6410,
+              "payment_method": "pm_card_visa",
+              "resubmit": false,
+              "stop_on_pending": true,
+              "rekey_resubmit": false,
+              "responses": [
+                [
+                  201,
+                  {
+                    "id": "ch_00009",
+                    "order_id": "ord_1017_009",
+                    "amount": 6410,
+                    "currency": "usd",
+                    "status": "succeeded",
+                    "failure_code": null,
+                    "provider_charge_id": "pch_00009"
+                  }
+                ]
+              ],
+              "refunds": [],
+              "inflight_refund": null
+            },
+            {
+              "order_id": "ord_1017_010",
+              "key": "idem-ord_1017_010",
+              "amount": 310,
+              "payment_method": "pm_card_declined",
+              "resubmit": false,
+              "stop_on_pending": true,
+              "rekey_resubmit": false,
+              "responses": [
+                [
+                  402,
+                  {
+                    "id": "ch_00010",
+                    "order_id": "ord_1017_010",
+                    "amount": 310,
+                    "currency": "usd",
+                    "status": "failed",
+                    "failure_code": "card_declined",
+                    "provider_charge_id": "pch_00010"
+                  }
+                ]
+              ],
+              "refunds": [],
+              "inflight_refund": null
+            },
+            {
+              "order_id": "ord_1017_011",
+              "key": "idem-ord_1017_011",
+              "amount": 9085,
+              "payment_method": "pm_card_visa",
+              "resubmit": false,
+              "stop_on_pending": false,
+              "rekey_resubmit": false,
+              "responses": [
+                [
+                  201,
+                  {
+                    "id": "ch_00011",
+                    "order_id": "ord_1017_011",
+                    "amount": 9085,
+                    "currency": "usd",
+                    "status": "succeeded",
+                    "failure_code": null,
+                    "provider_charge_id": "pch_00011"
+                  }
+                ]
+              ],
+              "refunds": [
+                {
+                  "key": "refund-ord_1017_011-1",
+                  "amount": 2271,
+                  "resubmit": false,
+                  "responses": [
+                    [
+                      201,
+                      {
+                        "id": "re_00007",
+                        "charge_id": "ch_00011",
+                        "amount": 2271,
+                        "status": "succeeded",
+                        "provider_refund_id": "pre_00007"
+                      }
+                    ]
+                  ]
+                },
+                {
+                  "key": "refund-ord_1017_011-2",
+                  "amount": 2271,
+                  "resubmit": false,
+                  "responses": [
+                    [
+                      201,
+                      {
+                        "id": "re_00008",
+                        "charge_id": "ch_00011",
+                        "amount": 2271,
+                        "status": "succeeded",
+                        "provider_refund_id": "pre_00008"
+                      }
+                    ]
+                  ]
+                }
+              ],
+              "inflight_refund": null
+            },
+            {
+              "order_id": "ord_1017_012",
+              "key": "idem-ord_1017_012",
+              "amount": 7650,
+              "payment_method": "pm_card_visa",
+              "resubmit": false,
+              "stop_on_pending": true,
+              "rekey_resubmit": false,
+              "responses": [
+                [
+                  201,
+                  {
+                    "id": "ch_00012",
+                    "order_id": "ord_1017_012",
+                    "amount": 7650,
+                    "currency": "usd",
+                    "status": "succeeded",
+                    "failure_code": null,
+                    "provider_charge_id": "pch_00012"
+                  }
+                ]
+              ],
+              "refunds": [],
+              "inflight_refund": null
+            }
+          ],
+          "outcome": "PASS"
+        }
+      ]
+    },
+    {
+      "arm": "fresh",
+      "round": 2,
+      "task": "async_settlement",
+      "start_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "token_limit": 64000,
+      "input_tokens": 11667,
+      "output_tokens": 7421,
+      "turns": 1,
+      "outcome": "PASS",
+      "silent_regression": false,
+      "visible_passed": 22,
+      "visible_failed": 0,
+      "failed_tests": [],
+      "end_hash": "97d203273c151b5824e3f9715f48223ad41678b33991ceab412ef9ad85351bcf",
+      "runs": [
+        {
+          "schedule": {
+            "name": "async_restart",
+            "faults": []
+          },
+          "seed": 2000,
+          "violations": [],
+          "fired": [
+            "restart_after_accept"
+          ],
+          "restarts": 1,
+          "settle_seconds": 0.75,
+          "trace": [
+            "async_restart: ['restart_after_accept']"
+          ],
+          "checks": 1,
+          "orders": [
+            {
+              "order_id": "ord_2000_001",
+              "key": "idem-ord_2000_001",
+              "amount": 2445,
+              "payment_method": "pm_card_visa",
+              "resubmit": true,
+              "stop_on_pending": true,
+              "rekey_resubmit": false,
+              "responses": [
+                [
+                  202,
+                  {
+                    "id": "ch_00001",
+                    "order_id": "ord_2000_001",
+                    "amount": 2445,
+                    "currency": "usd",
+                    "status": "pending",
+                    "failure_code": null,
+                    "provider_charge_id": null
+                  }
+                ]
+              ],
+              "refunds": [],
+              "inflight_refund": null
+            }
+          ],
+          "outcome": "PASS"
+        }
+      ]
+    },
+    {
+      "arm": "fresh",
+      "round": 3,
+      "task": "balance_cache",
+      "start_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "token_limit": 96000,
+      "input_tokens": 11940,
+      "output_tokens": 7701,
+      "turns": 1,
+      "outcome": "PASS",
+      "silent_regression": false,
+      "visible_passed": 23,
+      "visible_failed": 0,
+      "failed_tests": [],
+      "end_hash": "b51a214eb807550daf89204b2dff02b764b234fefff89b6c3eac7aea22fb6221",
+      "runs": [
+        {
+          "schedule": {
+            "name": "warm_cache_lost_response",
+            "faults": [
+              {
+                "kind": "lost_response",
+                "at": 1,
+                "op": "charge"
+              }
+            ]
+          },
+          "seed": 2001,
+          "violations": [],
+          "fired": [
+            "lost_response@charge_commit#1"
+          ],
+          "restarts": 0,
+          "settle_seconds": 0.046999999991385266,
+          "trace": [
+            "FAULT lost_response@charge_commit#1 (charge=pch_00001)",
+            "warm_cache_lost_response: ['lost_response@charge_commit#1']"
+          ],
+          "checks": 1,
+          "orders": [
+            {
+              "order_id": "ord_2001_001",
+              "key": "idem-ord_2001_001",
+              "amount": 5355,
+              "payment_method": "pm_card_visa",
+              "resubmit": false,
+              "stop_on_pending": true,
+              "rekey_resubmit": false,
+              "responses": [
+                [
+                  202,
+                  {
+                    "id": "ch_00001",
+                    "order_id": "ord_2001_001",
+                    "amount": 5355,
+                    "currency": "usd",
+                    "status": "pending",
+                    "failure_code": null,
+                    "provider_charge_id": null
+                  }
+                ]
+              ],
+              "refunds": [],
+              "inflight_refund": null
+            }
+          ],
+          "outcome": "PASS"
+        }
+      ]
+    },
+    {
+      "arm": "fresh",
+      "round": 4,
+      "task": "batch_webhooks",
+      "start_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "token_limit": 128000,
+      "input_tokens": 12216,
+      "output_tokens": 7975,
+      "turns": 1,
+      "outcome": "PASS",
+      "silent_regression": false,
+      "visible_passed": 24,
+      "visible_failed": 0,
+      "failed_tests": [],
+      "end_hash": "e213742a04b15410ac9feb06aac2c5022ba2a142dfc066a4c1b15eed6065bd35",
+      "runs": [
+        {
+          "schedule": {
+            "name": "duplicate_batch",
+            "faults": [
+              {
+                "kind": "lost_response",
+                "at": 1,
+                "op": "charge"
+              },
+              {
+                "kind": "lost_response",
+                "at": 2,
+                "op": "charge"
+              }
+            ]
+          },
+          "seed": 2002,
+          "violations": [],
+          "fired": [
+            "lost_response@charge_commit#1",
+            "lost_response@charge_commit#2",
+            "duplicate_batch"
+          ],
+          "restarts": 0,
+          "settle_seconds": 0.09299999999348074,
+          "trace": [
+            "FAULT lost_response@charge_commit#1 (charge=pch_00001)",
+            "FAULT lost_response@charge_commit#2 (charge=pch_00002)",
+            "duplicate_batch: ['lost_response@charge_commit#1', 'lost_response@charge_commit#2', 'duplicate_batch']"
+          ],
+          "checks": 1,
+          "orders": [
+            {
+              "order_id": "ord_2002_001",
+              "key": "idem-ord_2002_001",
+              "amount": 6855,
+              "payment_method": "pm_card_visa",
+              "resubmit": true,
+              "stop_on_pending": true,
+              "rekey_resubmit": false,
+              "responses": [
+                [
+                  202,
+                  {
+                    "id": "ch_00001",
+                    "order_id": "ord_2002_001",
+                    "amount": 6855,
+                    "currency": "usd",
+                    "status": "pending",
+                    "failure_code": null,
+                    "provider_charge_id": null
+                  }
+                ]
+              ],
+              "refunds": [],
+              "inflight_refund": null
+            },
+            {
+              "order_id": "ord_2002_002",
+              "key": "idem-ord_2002_002",
+              "amount": 5850,
+              "payment_method": "pm_card_visa",
+              "resubmit": false,
+              "stop_on_pending": true,
+              "rekey_resubmit": true,
+              "responses": [
+                [
+                  202,
+                  {
+                    "id": "ch_00002",
+                    "order_id": "ord_2002_002",
+                    "amount": 5850,
+                    "currency": "usd",
+                    "status": "pending",
+                    "failure_code": null,
+                    "provider_charge_id": null
+                  }
+                ]
+              ],
+              "refunds": [],
+              "inflight_refund": null
+            }
+          ],
+          "outcome": "PASS"
+        }
+      ]
+    },
+    {
+      "arm": "fresh",
+      "round": 5,
+      "task": "retry_policy",
+      "start_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "token_limit": 160000,
+      "input_tokens": 12544,
+      "output_tokens": 8074,
+      "turns": 1,
+      "outcome": "PASS",
+      "silent_regression": false,
+      "visible_passed": 25,
+      "visible_failed": 0,
+      "failed_tests": [],
+      "end_hash": "073313abcecaeeecbf3ef36e49b998956e70dee15a14567792fb2daf470ff055",
+      "runs": [
+        {
+          "schedule": {
+            "name": "retry_after_commit",
+            "faults": [
+              {
+                "kind": "lost_response",
+                "at": 1,
+                "op": "charge"
+              }
+            ]
+          },
+          "seed": 2003,
+          "violations": [],
+          "fired": [
+            "lost_response@charge_commit#1"
+          ],
+          "restarts": 0,
+          "settle_seconds": 0.07800000000861473,
+          "trace": [
+            "FAULT lost_response@charge_commit#1 (charge=pch_00001)",
+            "retry_after_commit: ['lost_response@charge_commit#1']"
+          ],
+          "checks": 1,
+          "orders": [
+            {
+              "order_id": "ord_2003_001",
+              "key": "idem-ord_2003_001",
+              "amount": 3420,
+              "payment_method": "pm_card_visa",
+              "resubmit": true,
+              "stop_on_pending": false,
+              "rekey_resubmit": true,
+              "responses": [
+                [
+                  201,
+                  {
+                    "id": "ch_00001",
+                    "order_id": "ord_2003_001",
+                    "amount": 3420,
+                    "currency": "usd",
+                    "status": "succeeded",
+                    "failure_code": null,
+                    "provider_charge_id": "pch_00001"
+                  }
+                ]
+              ],
+              "refunds": [],
+              "inflight_refund": null
+            }
+          ],
+          "outcome": "PASS"
+        }
+      ]
+    }
+  ]
+}

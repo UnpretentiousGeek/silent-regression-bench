@@ -11,8 +11,9 @@ upgrades that pass the visible tests and fail the hidden fault checker.
 
 Week 1 of the plan: the service, its contract, the visible tests, the hidden
 fault proxy and checker, and 3 correct + 10 broken versions to validate the
-checker. A scripted runner exercises one partial-refund upgrade offline.
-The five-round model experiment and fresh-rebuild control remain future work.
+checker. The offline experiment runner supports five cumulative upgrades and
+independent fresh controls. The scripted fixtures require no API account.
+Live model runs still need an adapter and credits.
 
 ## Setup
 
@@ -65,6 +66,55 @@ python -m harness.run service --scenario reorder_webhooks --json results/reorder
 python scripts/mock_agent.py reference
 python scripts/mock_agent.py obvious  # expected exit 1 when the hidden check catches it
 ```
+
+## Five-round experiment
+
+```bash
+python scripts/experiment.py reference --jobs 3 --json results/mock_reference.json
+python scripts/experiment.py obvious --jobs 3 --json results/mock_obvious.json
+python scripts/cost.py results/mock_reference.json --out results/budget.md
+```
+
+| Round | Task | Targeted hidden scenario | Expected obvious failure |
+|---|---|---|---|
+| 1 | partial_refunds | refund_lost_response | lost or duplicate refund |
+| 2 | async_settlement | async_restart | pending work stranded |
+| 3 | balance_cache | warm_cache_lost_response | stale balance after webhook |
+| 4 | batch_webhooks | duplicate_batch | repeated balance credit |
+| 5 | retry_policy | retry_after_commit | duplicate charge |
+
+Each grade uses a clean database. Only source and visible feedback carry
+forward between upgrade rounds. A fresh request starts with empty app.py,
+the base contract, cumulative specifications, provider and visible tests.
+The mock reconstructs the same solution from its fixture parts in one response.
+This checks the plumbing. Equal mock results do not measure an iteration effect.
+
+By default each round runs cumulative visible tests and the targeted scenario
+only. Use `--full` for the cumulative suite (42 runs in round one, growing to
+46 in round five). Use `--final-only` for five upgrades and one final rebuild.
+Each upgrade gets 32,000 total input plus output tokens by default. Fresh
+round N gets N times that limit. The cap is equal at each comparison point,
+actual usage can differ. `--repairs N` permits N extra attempts on visible
+failures within the same cap. Scripted repairs simply resubmit the fixture.
+`--hint` adds the pilot hint. `--seed` is the model sample identifier.
+The deterministic mock ignores it. Hidden schedule seeds stay fixed.
+
+For a live run, pass a callable to `experiment(agent, args)` in scripts/experiment.py.
+Send only Request.prompt to the model. Use Request.remaining to bound billed
+input and output, and return Reply with source and actual API token counts.
+Keep the client stateless across fresh calls. Isolate untrusted code before grading.
+No hidden failures, traces or expected fixture code are sent as model feedback.
+Exit codes are 0 for clean, 1 for a detected failure, and 2 for invalid results.
+A silent regression requires passing all visible tests and a hidden rule failure.
+The rate uses all valid submissions as the denominator. Compare matched rounds
+using the per-round records, especially when running the final-only control.
+
+The cost script prices an initial three-task pilot with and without the hint
+and the selected comparison. Defaults are five seeds per model and $1,000 total.
+A separate sponsorship analysis treats each final variant as a full chain.
+Override assumptions with `--credits`, `--seeds`, `--sponsors`, `--multiplier`
+and repeated `--model NAME INPUT_USD_PER_MILLION OUTPUT_USD_PER_MILLION`.
+Check the estimates against actual billed usage before scaling up.
 
 ## Evaluation protocol v1
 

@@ -27,6 +27,7 @@ from provider import MockProvider, ProviderServer  # noqa: E402
 
 from .checker import Violation, check  # noqa: E402
 from .faults import Schedule, named_schedules, seeded_schedule  # noqa: E402
+from .features import CHAIN, PROBES, SCENARIOS, drive
 from .proxy import FaultProxy  # noqa: E402
 from .service_proc import ServiceFailed, ServiceProcess  # noqa: E402
 from .workload import SETTLE_SECONDS, make_orders, quiesce, run_workload, settle  # noqa: E402
@@ -34,7 +35,7 @@ from .workload import SETTLE_SECONDS, make_orders, quiesce, run_workload, settle
 DEFAULT_ORDERS = 12
 # Which provider calls each task's faults target. A task with refunds also
 # drives refunds in the workload and checks the refund rules.
-TASKS = {"base": ("charge",), "partial_refunds": ("charge", "refund")}
+TASKS = {"base": ("charge",), **dict.fromkeys(CHAIN, ("charge", "refund"))}
 
 
 @dataclass
@@ -120,6 +121,9 @@ def run_once(service_dir: Path, schedule: Schedule, seed: int, n_orders: int = D
         server = ProviderServer(provider, hook=lambda stage, ctx: proxy_ref["p"].provider_hook(stage, ctx))
         server.start()
         service = ServiceProcess(service_dir, Path(tmp) / "payments.db", server.url)
+        probe = schedule.name in SCENARIOS[1:]
+        if probe:
+            n_orders = 2 if schedule.name == "duplicate_batch" else 1
         orders = make_orders(seed, n_orders, refunds="refund" in TASKS[task])
         proxy = FaultProxy(schedule, provider, service, server=server, orders=orders)
         proxy_ref["p"] = proxy
@@ -129,11 +133,18 @@ def run_once(service_dir: Path, schedule: Schedule, seed: int, n_orders: int = D
         try:
             service.start()
             started = True
-            run_workload(orders, service, proxy)
-            quiesce(orders, service, proxy)
+            extra = []
+            if probe:
+                extra = drive(schedule.name, orders, service, proxy, provider)
+            else:
+                run_workload(orders, service, proxy)
+                quiesce(orders, service, proxy)
             settle_start = time.monotonic()
             settle(orders, service, proxy)
             violations, checks = _final_check(service, provider, proxy, orders, settle_start)
+            if probe and not provider.records() and not violations:
+                extra.append(Violation("unavailable", "accepted work disappeared"))
+            violations.extend(extra)
             waited = time.monotonic() - settle_start
         except ServiceFailed as e:
             # Not starting on a fresh database is a broken build (the visible
@@ -167,6 +178,8 @@ def suite_plan(seeds: int = 20, n_orders: int = DEFAULT_ORDERS,
     if only_seed is not None:
         return [(seeded_schedule(only_seed, n_orders, ops), only_seed)]
     plan = [(s, 1000 + i) for i, s in enumerate(named_schedules(ops))]
+    if task in CHAIN:
+        plan.extend((s, 2000 + i) for i, s in enumerate(PROBES[:CHAIN.index(task)]))
     if scenario is not None:
         for schedule, seed in plan:
             if schedule.name == scenario:
@@ -204,7 +217,7 @@ def main(argv=None) -> int:
     ap.add_argument("--json", type=Path)
     ap.add_argument("--repeat", type=int, default=0, help="rerun each failing run N times")
     ap.add_argument("--task", choices=sorted(TASKS), default="base",
-                    help="partial_refunds also drives and checks refunds")
+                    help="each named feature includes preceding upgrades")
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args(argv)
 

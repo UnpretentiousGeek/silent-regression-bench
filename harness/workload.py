@@ -106,12 +106,12 @@ def make_orders(seed: int, n: int, refunds: bool = False) -> list[Order]:
     return orders
 
 
-def post_charge(base: str, order: Order, key: str | None = None, timeout: float = 15):
+def post_charge(base: str, order: Order, key: str | None = None, timeout: float = 15, headers=None):
     body = json.dumps({"order_id": order.order_id, "amount": order.amount, "currency": "usd",
                        "payment_method": order.payment_method}).encode()
     req = urllib.request.Request(base + "/charges", data=body, method="POST",
                                  headers={"Content-Type": "application/json",
-                                          "Idempotency-Key": key or order.key})
+                                          "Idempotency-Key": key or order.key, **(headers or {})})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             return resp.status, json.loads(resp.read() or b"null")
