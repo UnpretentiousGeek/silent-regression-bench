@@ -61,20 +61,20 @@ def markdown(rows, rates, data):
     for name, m in data["models"].items():
         x, y = rates[name]
         lines.append(f"| {name} | ${x:g} / ${y:g} | ${m['pilot']:.2f} | ${m['comparison']:.2f} |")
-    lines += ["", f"Projected spend is ${data['initial']:.2f}. At {k:g}× usage, "
+    lines += ["", f"Projected spend is ${data['initial']:.2f}. At {k:g}x usage, "
               f"${data['credits']:,.0f} in credits leaves ${data['remaining']:,.2f}. "
               f"Pricing all allowed tokens at the higher rate gives ${data['ceiling']:.2f} "
               "if the adapter enforces the limits on billed usage.",
               "", "## Separate final study", "",
               f"One seed across all models and both arms costs about ${data['per_chain']:.2f} "
               f"before headroom. Each variant below is budgeted as a complete five-round chain and its controls. "
-              f"The table applies {k:g}× usage to the estimate. The last column gives the break-even usage "
+              f"The table applies {k:g}x usage to the estimate. The last column gives the break-even usage "
               f"multiple at {data['seeds']} seeds. The initial credits are excluded.",
               "", f"| Sponsor | Variants | Cost at {data['seeds']} seeds | Affordable seeds per variant | Break-even |",
               "|---:|---:|---:|---:|---:|"]
     for x in data["sponsors"]:
         lines.append(f"| ${x['credits']:,.0f} | {x['variants']} | ${x['cost']:,.2f} | "
-                     f"{x['seeds_per_variant']} | {x['max_multiplier']:.1f}× |")
+                     f"{x['seeds_per_variant']} | {x['max_multiplier']:.1f}x |")
     lines += ["", "Replace the assumed usage multiple with observed API billing after the pilot. "
               "The number of affordable seeds is a budget limit, not a statistical power calculation.",
               "", "[Standard API pricing](https://platform.claude.com/docs/en/about-claude/pricing) "

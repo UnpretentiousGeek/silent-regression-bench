@@ -24,20 +24,20 @@ Assume 5 seeds per model. The pilot uses the first three upgrades twice to appro
 | Haiku 4.5 | $1 / $5 | $1.66 | $2.69 |
 | Sonnet 4.6 | $3 / $15 | $4.98 | $8.08 |
 
-Projected spend is $17.42. At 3× usage, $1,000 in credits leaves $947.75. Pricing all allowed tokens at the higher rate gives $83.20 if the adapter enforces the limits on billed usage.
+Projected spend is $17.42. At 3x usage, $1,000 in credits leaves $947.75. Pricing all allowed tokens at the higher rate gives $83.20 if the adapter enforces the limits on billed usage.
 
 ## Separate final study
 
-One seed across all models and both arms costs about $2.15 before headroom. Each variant below is budgeted as a complete five-round chain and its controls. The table applies 3× usage to the estimate. The last column gives the break-even usage multiple at 5 seeds. The initial credits are excluded.
+One seed across all models and both arms costs about $2.15 before headroom. Each variant below is budgeted as a complete five-round chain and its controls. The table applies 3x usage to the estimate. The last column gives the break-even usage multiple at 5 seeds. The initial credits are excluded.
 
 | Sponsor | Variants | Cost at 5 seeds | Affordable seeds per variant | Break-even |
 |---:|---:|---:|---:|---:|
-| $5,000 | 30 | $969.49 | 25 | 15.5× |
-| $5,000 | 40 | $1,292.65 | 19 | 11.6× |
-| $10,000 | 30 | $969.49 | 51 | 30.9× |
-| $10,000 | 40 | $1,292.65 | 38 | 23.2× |
-| $15,000 | 30 | $969.49 | 77 | 46.4× |
-| $15,000 | 40 | $1,292.65 | 58 | 34.8× |
+| $5,000 | 30 | $969.49 | 25 | 15.5x |
+| $5,000 | 40 | $1,292.65 | 19 | 11.6x |
+| $10,000 | 30 | $969.49 | 51 | 30.9x |
+| $10,000 | 40 | $1,292.65 | 38 | 23.2x |
+| $15,000 | 30 | $969.49 | 77 | 46.4x |
+| $15,000 | 40 | $1,292.65 | 58 | 34.8x |
 
 Replace the assumed usage multiple with observed API billing after the pilot. The number of affordable seeds is a budget limit, not a statistical power calculation.
 
