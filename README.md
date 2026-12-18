@@ -7,13 +7,11 @@ that question, starting with one task family: a small payment service.
 The headline metric is the **fault-hidden regression rate**: the share of
 upgrades that pass the visible tests and fail the hidden fault checker.
 
-## Status
+[Research plan](PLAN.md) · [Progress and next steps](PROGRESS.md) · [Service contract](CONTRACT.md)
 
-Week 1 of the plan: the service, its contract, the visible tests, the hidden
-fault proxy and checker, and 3 correct + 10 broken versions to validate the
-checker. The offline experiment runner supports five cumulative upgrades and
-independent fresh controls. The scripted fixtures require no API account.
-Live model runs still need an adapter and credits.
+The five-round runner and fresh-rebuild controls run offline with scripted agents.
+See the [validation report](results/week1_validation.md) for checker results and
+the [budget forecast](results/budget.md) for projected costs.
 
 ## Setup
 

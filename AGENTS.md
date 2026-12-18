@@ -1,0 +1,25 @@
+# Working on Silent Regression Bench
+
+Read [the plan](PLAN.md) and [current progress](PROGRESS.md) before changing the benchmark.
+Use the [README](README.md) for setup and commands. Check [the contract](CONTRACT.md)
+before changing service behavior.
+
+## Keep evaluation independent
+
+- Use the workspace exporter for subjects. Give live models only Request.prompt.
+  Keep this repository, maintainer notes, fixtures, traces and hidden results outside
+  their accessible filesystem. Isolate submitted code before grading.
+- Carry forward only permitted source and visible feedback. Start fresh controls
+  without prior conversation or code. Keep token caps matched and record actual usage.
+- Version changes to pinned workloads or fault schedules. Document the reason and
+  comparison impact in the plan. Separate invalid grades from failures.
+- Label mock results and projections. Never commit keys or raw sensitive logs.
+  Obtain explicit approval before starting paid runs.
+
+## Before handing off
+
+Run relevant checks. For code changes start with `python -m pytest tests_visible tests_harness -q`.
+For protocol changes also run the validation and mock commands in the README.
+Check links for documentation changes. Report skipped checks.
+Update PROGRESS.md when the project state changes. Keep it short and link to evidence.
+Use PLAN.md for agreed design changes and Git history for earlier versions.
