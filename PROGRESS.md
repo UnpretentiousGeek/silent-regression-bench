@@ -1,10 +1,10 @@
 # Project progress
 
-Updated 2026-12-18 · **Preparing the pilot**
+Updated 2026-12-18 · **Revalidating against the December 17 plan**
 
 ## Evidence so far
 
-- [Week 1 passed](results/week1_validation.md). All 442 checks were valid.
+- [Original week 1 checks passed](results/week1_validation.md). All 442 checks were valid.
   Three correct implementations passed. The checker caught all ten broken
   versions, including nine the visible tests missed.
 - The [offline runner](README.md#five-round-experiment) supports five upgrades,
@@ -13,12 +13,18 @@ Updated 2026-12-18 · **Preparing the pilot**
 
 ## Next session
 
-1. Implement the live adapter with an offline test double. Check prompt isolation,
-   fresh-session resets, token accounting and cap enforcement.
-2. Verify isolation for submitted code. Rehearse both pilot conditions offline.
-3. Confirm the two models, current prices, approved credits and spending limit
-   before requesting a paid run. The $1,000 pilot budget is pending.
-4. Record the minimum meaningful gap and analysis rule in [the plan](PLAN.md)
-   before starting the five-round comparison.
+1. Reserve held-out variants and fault combinations before tuning. Audit
+   reject-all detection, deadline calibration, observed triggers and two clean
+   replays per failure. The old report does not establish these revised checks.
+2. Implement paired grading on unchanged obligations, the four rates and fixed
+   baseline retention. Test new, persistent, recovered and missing cases.
+3. Replace empty-file rebuilds with original-service starts for the revised
+   protocol. Add the guided arm, clean conversations and matched order controls.
+   Keep the short exploratory hint separate from the guided checklist.
+4. Test the live adapter offline, verify isolation and reprice all three arms
+   at 25B per matched set. Confirm models, rates and explicit spending approval.
+   The $1,000 pilot budget is pending. The $5,000–15,000 sponsorship is a target.
+5. Record the minimum gap, exclusions and analysis method before inspecting
+   comparisons. Use pilot variance to size held-out replication.
 
-Track papers, outreach and funding in Notion. Keep large run archives in Drive.
+See [the working plan](PLAN.md). Track outreach and papers in Notion.

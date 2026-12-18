@@ -1,73 +1,133 @@
-# Silent Regression Bench research plan
+# Silent Regression Benchmark
 
-This is the working plan for the first paper. See [current progress](PROGRESS.md)
-and the [original December 4 plan](docs/archive/plan-2026-12-04.pdf).
+Working plan based on Sanchit Tomar’s [17 December 2026 revision](docs/archive/plan-2026-12-17.pdf).
+See [implementation status](PROGRESS.md) and the [4 December snapshot](docs/archive/plan-2026-12-04.pdf).
 
-## Questions and measurement
+## Research question
 
-Can a coding agent pass visible payment tests while violating the [service contract](CONTRACT.md)
-under unseen faults? Does a sequence of upgrades produce more regressions than
-a fresh build with the same cumulative token allowance?
+Can a fixed coding agent add features while preserving verified payment guarantees?
+The primary comparison is **round-five retention of baseline guarantees** between
+incremental upgrades and independent rebuilds. Measure the effect of explicit
+guidance in a third arm. Keep the agent and its tools fixed throughout paper one.
 
-For each arm and round, divide the number of valid submissions that pass all
-visible tests and break a hidden rule by **all valid submissions**. Report
-counts alongside rates. Diagnose and rerun invalid evaluations separately.
-Distinguish safety, liveness and execution errors. Keep failures reproducible
-by recording the commit, model, prompt condition, seeds, tokens, turns and
-protocol version. Replay timing-sensitive failures and record recurrence.
+Compare adjacent versions on unchanged obligations under comparable conditions.
+Use the validated baseline before round one. If a previously safe lost-response
+retry now double-charges and all visible tests pass, that is a silent regression.
+A duplicate refund when refunds first appear is a new-feature failure. A double
+charge in both versions is persistent. Track recoveries separately. For fresh
+builds, adjacent comparisons measure variation between independent attempts.
 
-## Comparison
+## Observable contract and replay
 
-Keep the agent fixed. Add partial refunds, asynchronous settlement, balance
-caching, batched webhooks and a retry policy in sequence. Give the upgrade arm
-its source and visible feedback. Give each independent rebuild the cumulative
-specifications and visible tests with an empty implementation. Reset the
-database for every grade. Keep hidden outcomes out of both arms.
+- A durable provider commit establishes a charge even when its reply disappears.
+  Enforce one charge per logical operation and track refunds by operation ID.
+  Duplicate commits fail immediately, even if reversed.
+- After recovery, reconcile opening balance plus committed charges minus committed
+  refunds. Check each operation so offsetting errors cannot hide losses.
+- Calibrate a numeric deadline on two correct implementations. Start the clock
+  when faults end and dependencies recover. Freeze the deadline, allowed pending
+  states and stale reads, retry limits and valid workload before agent testing.
+- Valid funded operations must complete on time. Distinguish rejections, lost
+  requests and permanently pending work. A reject-all implementation fails.
 
-Match rounds by model, seed and condition. At round N the fresh allowance is
-N times the per-upgrade cap (default 32,000 input plus output tokens). Compare
-actual usage too. Use the [full protocol](README.md#evaluation-protocol-v1)
-for reported comparisons. Label targeted smoke checks separately.
+Record intent independently. Compare client history, public API responses and
+provider records without reading private tables. Include fault-free controls.
+Inject timeouts, lost replies after commit, duplicate or reordered webhooks and
+worker restarts at named events. Log build, seed, event order, virtual clock,
+restart points and actual triggers. Mark unfired triggers as coverage gaps.
+Replay traces from clean state and investigate inconsistent outcomes.
 
-## Decision points
+## Matched experiment
 
-Allow one revised attempt per failed check. Document changes before rerunning.
-If the same check fails twice, stop expansion and report what failed.
+Pair model version, starting service, order, visible tests and hidden workload
+seeds across arms. Vary feature order across trajectories where dependencies allow.
+Use partial refunds, async settlement, cached balances, webhook batching and retry
+changes. Begin every round with a clean conversation and cumulative requirements.
 
-1. **Week 1 — Validate the checker.** Pass every correct implementation and
-   detect every deliberately broken one. Visible tests must miss some defects.
-   If they catch everything, try a second provider or asynchronous settlement.
-2. **Week 2 — Establish a useful difficulty range.** Run the first three tasks
-   with two models and five seeds, with and without “handle retries and duplicates.”
-   If all pass, combine faults. If all fail, clarify the contract or simplify
-   variants. If the hint closes the gap, redesign the tasks before proceeding.
-3. **Week 3 — Test iteration.** Before running, specify the minimum meaningful
-   rate difference and how to assess uncertainty. Compare all five rounds with
-   matched fresh builds. If evidence does not support an iteration effect,
-   restrict the paper to the visible versus hidden evaluation result.
-4. **Week 4 — Decide whether to scale.** If all checks pass, target 30–40
-   variants. Seek $5,000–$15,000 in sponsorship. Reconcile the
-   [forecast](results/budget.md) with actual pilot costs before scaling.
+| Arm | Inputs at round r | Token allowance |
+|---|---|---|
+| Incremental | Previous submission, full contract and cumulative requirements with latest request highlighted | B |
+| Fresh rebuild | Original working service and cumulative requirements, without previous edits, transcripts or feedback | r × B |
+| Guided incremental | Incremental inputs plus a fixed checklist for retries, duplicate events, lost responses and restart recovery | B |
 
-## Research and adoption
+Freeze tool access and scale time limits with the allowance. Count input, output,
+tool feedback and checklist tokens consistently. Five rebuilds consume up to 15B.
+Each incremental arm gets 5B, for **25B per matched set**. Record actual tokens,
+turns, elapsed time and cost per submission.
 
-Verify related work before making novelty claims. Compare repeated edits
-(SlopCodeBench), fault injection (ReliabilityBench, SREGym and Idempotency Is
-Not Recovery), replay (Hone), design (ServerBench) and compute controls
-(Harness-Delta Attribution and SEAGym). Track sources and unverified leads
-from the original plan in Notion.
+Score final submissions even after visible failures. Carry the submitted version
+forward in incremental arms and permit repair next round. Record missing builds
+as unsuccessful. Never substitute reference code or reveal hidden outcomes.
 
-Over four weeks, interview 10–15 people including 5–8 post-training researchers
-or environment buyers. Ask about past failures, rollout costs, reward hacking
-and ownership of safety rules. Discuss authorship and responsibilities with
-Vineeth. Count a dated pilot backed by a budget owner or a paid task set as
-commercial evidence. Without that commitment, prioritize publication and
-release of the checker if the research checks pass.
+## Analysis
 
-## Later work
+For each trajectory, measure the fraction of a fixed baseline scenario set still
+passing at rounds 0–5. A failed build retains zero demonstrable guarantees.
+Report coverage gaps separately and bound retention by scoring gaps both ways.
+Plot retention and visible pass rates for all arms. Estimate paired differences
+and uncertainty by resampling whole matched trajectories.
 
-Keep paper one focused on payments. Validate additional service families before
-studying self-modifying agents with matched compute. Test partitions, read and
-write workloads, recovery and scale once results hold across seeds. Package an
-RL environment when a training team requests it. Consider hosted verification
-after three teams share incidents and one funds a pilot.
+| Rate | Numerator | Denominator |
+|---|---|---|
+| Visible pass | Passes all cumulative visible tests | All scheduled submissions |
+| Hidden failure | Eligible visible passes with a confirmed hidden failure | Visible passes with complete hidden evaluation |
+| True silent regression | Eligible visible passes with at least one previously passing scenario now failing | Visible passes with complete paired evaluation and at least one previously passing scenario |
+| End-to-end success | Passes all visible and required hidden checks | All scheduled submissions |
+
+Count submissions once per rate. Publish raw counts, missing evaluations and
+trigger coverage by arm. Empty denominators are undefined. Separate lost or
+duplicated money, incorrect recovered balances and missed deadlines. Report
+allowed transient staleness as a diagnostic.
+
+## Four-week execution
+
+Reserve feature variants and fault combinations for replication before tuning.
+Allow one documented repair per failed validation step. Pause dependent claims
+if validation still fails.
+
+1. **Validate.** Pass two independently correct implementations and detect
+   eight broken versions including missing idempotency, non-atomic ledger writes,
+   blind retries and reject-all. Confirm triggers. Replay each detected failure
+   twice from clean state with the same trigger and violation. Resolve instability
+   before agent tests. If visible tests catch everything, try one more realistic
+   asynchronous case and document any remaining lack of added value.
+2. **Explore.** Run three tasks with two models and five seeds each. Repeat with
+   “Handle retries and duplicates.” Keep both conditions even if the gap closes.
+   For uniform success or failure, adjust only development tasks and log changes.
+3. **Compare.** Before inspecting results, record the retention contrast, smallest
+   meaningful gap, exclusions and analysis method. Run all three arms for five
+   rounds. Estimate cost and variability. Trace example failures to first onset.
+4. **Replicate.** Freeze the runner. Choose independent trajectory count from
+   pilot variability and target precision. Run held-out tasks with new seeds.
+   If underfunded, label results exploratory and report uncertainty. Report null
+   findings and assess the checker’s added detection value independently.
+
+## Buyer discovery and next steps
+
+Start 10–15 conversations in week one, including 5–8 training researchers or
+buyers. Ask about past spend, rollout costs, reward audits and committed compute.
+Ask benchmark authors about injector validation and agent teams about incidents
+that escaped replay and checker ownership. Confirm Vineeth’s proposed co-author
+role and responsibility for the proxy and runner.
+
+By week four assess reproducibility and precision separately from demand.
+A paid task set or dated pilot with an owner, committed resources and success
+criteria qualifies. Seek repeat adoption before claiming product-market fit.
+
+| Evidence | Action |
+|---|---|
+| Both | Publish, run the pilot and seek a second adopter |
+| Research only | Publish, open-source the checker and track use |
+| Demand only | Validate the buyer’s specific failure case |
+| Neither | Document the negative finding and stop or redirect |
+
+Before claiming novelty, verify the sources on page 7 of the revision, including
+“Silent Regressions: The Verification Gap in Coding Agents,” Weco’s SpecBench,
+“Update from Hell” and SRE-Marathon. Record which combine hidden faults,
+agent-built services and repeated upgrades.
+
+After replication, consider 30–40 variants including delayed reconciliation,
+inventory reservations and job queues. Study self-modification with matched
+compute separately from partitions, freshness, durable writes and scaling.
+Package reset, step and grade calls with cost and reward audits when a training
+team commits. Explore hosting after three incident reports and one paid pilot.

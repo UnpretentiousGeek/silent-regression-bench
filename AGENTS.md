@@ -9,8 +9,11 @@ before changing service behavior.
 - Use the workspace exporter for subjects. Give live models only Request.prompt.
   Keep this repository, maintainer notes, fixtures, traces and hidden results outside
   their accessible filesystem. Isolate submitted code before grading.
-- Carry forward only permitted source and visible feedback. Start fresh controls
-  without prior conversation or code. Keep token caps matched and record actual usage.
+- For the December 17 design, reset conversations each round. Fresh builds start
+  from the original service. Incremental arms inherit the last submission, even
+  after visible failure. Match cumulative allowances and record actual usage.
+- Require paired evidence on unchanged obligations for regression claims.
+  Reserve replication cases before tuning and report missing trigger coverage.
 - Version changes to pinned workloads or fault schedules. Document the reason and
   comparison impact in the plan. Separate invalid grades from failures.
 - Label mock results and projections. Never commit keys or raw sensitive logs.
