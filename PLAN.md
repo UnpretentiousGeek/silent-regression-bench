@@ -1,7 +1,7 @@
 # Silent Regression Benchmark
 
 Working plan based on Sanchit Tomar’s [17 December 2026 revision](docs/archive/plan-2026-12-17.pdf).
-See [implementation status](PROGRESS.md) and the [4 December snapshot](docs/archive/plan-2026-12-04.pdf).
+See [implementation status](PROGRESS.md).
 
 ## Research question
 
