@@ -42,8 +42,10 @@ Default smoke runs repeat the fault-free baseline and each feature's probe
 through every later round. Use `--full` for all 34 fixed charge scenarios,
 42 refund schedules and applicable feature probes. Report baseline retention
 separately for each round with lower and upper bounds on gaps. A failed build
-retains zero guarantees. The JSON includes raw counts and denominators for
-visible pass, hidden failure, silent regression and end-to-end success.
+retains zero guarantees. An empty or uncompilable submission is a failed
+build and fails visible and end-to-end success. Visible tests that did not
+run, invalid runs and missing triggers leave the end-to-end result unknown,
+not failed. The JSON includes raw counts and denominators for visible pass, hidden failure, silent regression and end-to-end success.
 A null rate means no eligible submissions. Compare only like protocols and
 suite sizes. Raw reports contain hidden data and belong outside agent workspaces.
 

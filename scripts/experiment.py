@@ -147,16 +147,19 @@ def grade(agent, arm, number, source, args):
             if not source.strip():
                 row.update(failed_build=True, error="Missing submission", outcome="FAIL")
                 return row, source, ""
+            # A submission that does not compile is the agent's failure, not
+            # an invalid grade.
+            try:
+                compile(source, "app.py", "exec")
+            except (SyntaxError, ValueError) as exc:
+                row.update(failed_build=True, error=f"Submission does not compile: {exc}", outcome="FAIL")
+                return row, source, ""
             app.write_text(source, encoding="utf-8")
             shutil.rmtree(app.parent / "__pycache__", ignore_errors=True)
             try:
                 passed, failed, names = visible_tests(app.parent, (str(workspace / "tests_visible"),))
             except VisibleTestsDidNotRun as exc:
                 row["error"] = str(exc)
-                try:
-                    compile(source, "app.py", "exec")
-                except (SyntaxError, ValueError):
-                    row["failed_build"] = True
                 return row, source, "Visible tests did not complete."
             feedback = f"{passed} passed, {failed} failed. Failing tests: {', '.join(names)}"
             row.update(visible_passed=passed, visible_failed=failed, failed_tests=names)

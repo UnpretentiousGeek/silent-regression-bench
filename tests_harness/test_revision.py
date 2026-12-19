@@ -103,3 +103,37 @@ def test_same_amount_distinct_refund_ids_are_valid(monkeypatch):
     records[1]["reference"] = "0"
     assert "double_refund" in {v.rule for v in checker._check_refunds(
         "", order, [dict(id="c", status="succeeded")], records)}
+
+
+def test_incomplete_grades_do_not_count_as_end_to_end_failures():
+    initial = [dict(case="a", outcome="PASS", missing=[])]
+    rows = [
+        dict(round=1, outcome="INVALID", visible_failed=0, runs=[dict(case="a", outcome="INVALID", missing=[])]),
+        dict(round=2, outcome="GAP", visible_failed=0, runs=[dict(case="a", outcome="PASS", missing=["fault"])]),
+        dict(round=3, outcome="INVALID", visible_failed=0, runs=[dict(case="a", outcome="FAIL", missing=[]),
+                                              dict(case="b", outcome="INVALID", missing=[])]),
+        dict(round=4, outcome="INVALID", error="Visible tests did not complete."),
+        dict(round=5, outcome="PASS", visible_failed=0, runs=initial),
+    ]
+    annotate(rows, initial)
+    assert [r["end_to_end"] for r in rows] == [None, None, False, None, True]
+    assert rows[3]["visible_pass"] is None
+    assert summarize(rows)["end_to_end"] == dict(count=1, denominator=2, rate=.5)
+    assert summarize(rows)["visible_pass"]["denominator"] == 4
+
+
+def test_uncompilable_submission_is_a_failed_build(monkeypatch):
+    from types import SimpleNamespace
+    import scripts.experiment as exp
+
+    def no_tests(*_):
+        raise AssertionError("visible tests should not run")
+
+    monkeypatch.setattr(exp, "visible_tests", no_tests)
+    args = SimpleNamespace(seed=0, tokens=10**6, repairs=0, hint=False, full=False)
+    row, _, _ = exp.grade(lambda request: exp.Reply("def broken(:\n"), "upgrade", 1,
+                          Path("service/app.py").read_text(), args)
+    assert row["outcome"] == "FAIL" and row["failed_build"]
+    annotate([row], [dict(case="a", outcome="PASS", missing=[])])
+    assert row["visible_pass"] is False and row["end_to_end"] is False
+    assert row["retention"]["upper"] == 0

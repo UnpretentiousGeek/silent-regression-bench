@@ -23,9 +23,19 @@ def annotate(rows, initial):
         current = outcomes(row.get("runs", []))
         visible = row.get("visible_failed") == 0
         complete = bool(current) and all(v in ("PASS", "FAIL") for v in current.values())
-        row["visible_pass"] = visible
+        # A failed build fails visible and end-to-end success. Visible tests
+        # that did not run are an invalid grade, not a failure.
+        graded = row.get("failed_build") or row.get("visible_failed") is not None
+        row["visible_pass"] = visible if graded else None
         row["hidden_failure"] = ("FAIL" in current.values()) if visible and complete else None
-        row["end_to_end"] = visible and complete and "FAIL" not in current.values()
+        # A confirmed failure counts even when another case is incomplete,
+        # but an invalid or partially triggered grade cannot establish success.
+        if not graded:
+            row["end_to_end"] = None
+        elif not visible or "FAIL" in current.values():
+            row["end_to_end"] = False
+        else:
+            row["end_to_end"] = True if complete else None
         row["retention"] = retention(current, baseline, row.get("failed_build", False))
         paired = row["round"] == last_round + 1 and bool(previous)
         transitions = {}

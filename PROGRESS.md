@@ -16,6 +16,9 @@
   reference smoke runs passed all 15 submissions for each order (seeds 0 and 1).
   Each matched set allows 25B tokens. The [budget projection](results/budget_v2.md)
   uses seed 0 and assumed rates. No model performance or billing was measured.
+- Uncompilable submissions now grade as failed builds, not invalid. Invalid
+  or partially triggered rounds no longer count as end-to-end failures
+  ([tests](tests_harness/test_revision.py)).
 
 ## Before live experiments
 
