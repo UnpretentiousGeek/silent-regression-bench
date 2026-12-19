@@ -58,25 +58,35 @@ class ServiceProcess:
 
     def start(self) -> None:
         with self._lock:
-            log = open(self.log_path, "ab")
-            self.proc = subprocess.Popen(
-                [sys.executable, "app.py"], cwd=self.service_dir,
-                env=service_env(self.port, self.db_path, self.provider_url, self.provider_timeout),
-                stdout=log, stderr=log,
-            )
-            log.close()
-            deadline = time.time() + 15
-            while time.time() < deadline:
-                if self.proc.poll() is not None:
-                    raise ServiceFailed("service exited on start" + self._log_tail())
-                try:
-                    with urllib.request.urlopen(self.url + "/health", timeout=1) as r:
-                        if r.status == 200:
-                            return
-                except OSError:
-                    time.sleep(0.03)
-            self.kill()
-            raise ServiceFailed("service did not become healthy within 15s" + self._log_tail())
+            if os.environ.get("SRB_ISOLATE") == "1":
+                from .isolated import Container
+                self.proc = Container(self.service_dir / "app.py", self.db_path, self.provider_url, self.port)
+            else:
+                self._launch_local()
+            self._await_health()
+
+    def _launch_local(self):
+        log = open(self.log_path, "ab")
+        self.proc = subprocess.Popen(
+            [sys.executable, "app.py"], cwd=self.service_dir,
+            env=service_env(self.port, self.db_path, self.provider_url, self.provider_timeout),
+            stdout=log, stderr=log,
+        )
+        log.close()
+
+    def _await_health(self):
+        deadline = time.time() + 15
+        while time.time() < deadline:
+            if self.proc.poll() is not None:
+                raise ServiceFailed("service exited on start" + self._log_tail())
+            try:
+                with urllib.request.urlopen(self.url + "/health", timeout=1) as r:
+                    if r.status == 200:
+                        return
+            except OSError:
+                time.sleep(0.03)
+        self.kill()
+        raise ServiceFailed("service did not become healthy within 15s" + self._log_tail())
 
     def _log_tail(self, lines: int = 15) -> str:
         """The end of the service's log. The log lives in the run's temp
@@ -95,8 +105,9 @@ class ServiceProcess:
 
     def kill(self) -> None:
         with self._lock:
-            if self.alive():
-                self.proc.kill()
+            if self.proc is not None:
+                if self.alive():
+                    self.proc.kill()
                 self.proc.wait()
 
     def ensure_up(self) -> None:

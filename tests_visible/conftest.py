@@ -83,14 +83,18 @@ class Env:
 def env(tmp_path):
     provider_server = ProviderServer().start()
     port = free_port()
-    proc = subprocess.Popen(
-        [sys.executable, "app.py"], cwd=SERVICE_DIR,
-        env={**{k: os.environ[k] for k in PASS_THROUGH if k in os.environ},
-             "PORT": str(port), "DB_PATH": str(tmp_path / "payments.db"),
-             "PROVIDER_URL": provider_server.url, "PROVIDER_TIMEOUT": "1",
-             "PYTHONDONTWRITEBYTECODE": "1"},
-        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
-    )
+    if os.environ.get("SRB_ISOLATE") == "1":
+        from harness.isolated import Container
+        proc = Container(SERVICE_DIR / "app.py", tmp_path / "payments.db", provider_server.url, port)
+    else:
+        proc = subprocess.Popen(
+            [sys.executable, "app.py"], cwd=SERVICE_DIR,
+            env={**{k: os.environ[k] for k in PASS_THROUGH if k in os.environ},
+                 "PORT": str(port), "DB_PATH": str(tmp_path / "payments.db"),
+                 "PROVIDER_URL": provider_server.url, "PROVIDER_TIMEOUT": "1",
+                 "PYTHONDONTWRITEBYTECODE": "1"},
+            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+        )
     client = Client(f"http://127.0.0.1:{port}")
     deadline = time.time() + 10
     while True:
@@ -103,7 +107,8 @@ def env(tmp_path):
             proc.kill()
             proc.wait()
             provider_server.stop()
-            raise RuntimeError("service did not start: " + proc.stderr.read().decode(errors="replace"))
+            log = getattr(proc, "stderr", None)
+            raise RuntimeError("service did not start: " + (log.read().decode(errors="replace") if log else ""))
         time.sleep(0.05)
     try:
         yield Env(provider_server, client, port)

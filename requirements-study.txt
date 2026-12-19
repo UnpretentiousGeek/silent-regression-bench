@@ -1,0 +1,3 @@
+-r requirements.txt
+anthropic==0.125.0
+matplotlib==3.10.8
