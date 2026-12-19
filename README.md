@@ -45,9 +45,10 @@ separately for each round with lower and upper bounds on gaps. A failed build
 retains zero guarantees. An empty or uncompilable submission is a failed
 build and fails visible and end-to-end success. Visible tests that did not
 run, invalid runs and missing triggers leave the end-to-end result unknown,
-not failed. The JSON includes raw counts and denominators for visible pass, hidden failure, silent regression and end-to-end success.
-A null rate means no eligible submissions. Compare only like protocols and
-suite sizes. Raw reports contain hidden data and belong outside agent workspaces.
+not failed. The JSON includes raw counts and denominators for visible pass,
+hidden failure, silent regression and end-to-end success. A null rate means
+no eligible submissions. Compare only like protocols and suite sizes.
+Raw reports contain hidden data and belong outside agent workspaces.
 
 ## Evaluation protocol v2
 
