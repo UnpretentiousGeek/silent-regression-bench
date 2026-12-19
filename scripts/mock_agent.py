@@ -20,12 +20,12 @@ def scripted_agent(fixture, reply_type):
 
     def respond(request):
         if request.repair:
-            return reply_type(request.source)
+            return reply_type(request.source, cost_usd=0)
         source = request.source
-        tasks = request.tasks[-1:] if source else request.tasks
+        tasks = request.tasks[-1:] if source and not request.rebuild else request.tasks
         for task in tasks:
             source = upgrade(source, task, fixture)
-        return reply_type(source)
+        return reply_type(source, cost_usd=0)
 
     return respond
 
@@ -50,12 +50,12 @@ def main():
             return 2
         runs = run_suite(service, task="partial_refunds",
                          scenario=None if args.full else "refund_lost_response")
-    invalid = any(r.outcome == "INVALID" for r in runs)
+    invalid = any(r.outcome == "INVALID" or r.missing for r in runs)
     broken = any(r.broke_rule for r in runs)
     outcome = "INVALID" if invalid else "FAIL" if failed or broken else "PASS"
     report = dict(fixture=args.fixture, outcome=outcome, visible_passed=passed,
                   visible_failed=failed, failed_tests=names,
-                  silent_regression=None if invalid else not failed and broken)
+                  silent_regression=None, hidden_failure=None if invalid or failed else broken)
     print(json.dumps(report))
     if args.json:
         args.json.parent.mkdir(parents=True, exist_ok=True)

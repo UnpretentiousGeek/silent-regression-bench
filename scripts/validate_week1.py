@@ -46,6 +46,22 @@ EXPECTED = {
 }
 
 
+# First documented failing scenario for each historical mutant. This
+# smaller check exercises the replay gate without estimating detection rates.
+TARGETS = {
+    "broken_balance_cache": "slow_commit",
+    "broken_blind_retry": "slow_commit",
+    "broken_fresh_provider_key": "concurrent_submit",
+    "broken_memory_idempotency": "drop_request",
+    "broken_no_idempotency": "no_faults",
+    "broken_no_order_guard": "drop_request",
+    "broken_no_reconciler": "drop_request_then_restart",
+    "broken_nonatomic_ledger": "concurrent_submit",
+    "broken_timeout_marks_failed": "slow_commit",
+    "broken_webhook_race": "concurrent_submit",
+}
+
+
 class VisibleTestsDidNotRun(RuntimeError):
     """pytest could not run at all, so there is no visible-test result."""
 
@@ -82,9 +98,12 @@ def versions() -> list[tuple[str, Path]]:
     return sorted(found, key=lambda v: ("broken" in v[0], v[0]))
 
 
-def evaluate(version, seeds):
+def evaluate(version, seeds, targeted=False):
     name, path = version
     print(f"== {name}", flush=True)
+    if targeted:
+        scenario = TARGETS[name] if name.startswith("broken") else "no_faults"
+        return name, visible_tests(path), run_suite(path, scenario=scenario)
     return name, visible_tests(path), run_suite(path, seeds=seeds)
 
 
@@ -93,6 +112,7 @@ def main() -> int:
     ap.add_argument("--seeds", type=int, default=20)
     ap.add_argument("--json", type=Path, help="write per-version client histories and fault traces")
     ap.add_argument("--jobs", type=int, default=1)
+    ap.add_argument("--targeted", action="store_true", help="One known scenario per version")
     args = ap.parse_args()
     if args.jobs < 1 or args.seeds < 0:
         ap.error("jobs must be positive and seeds nonnegative")
@@ -108,7 +128,7 @@ def main() -> int:
     broken_total = 0
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
         try:
-            evaluations = list(pool.map(lambda version: evaluate(version, args.seeds), versions()))
+            evaluations = list(pool.map(lambda version: evaluate(version, args.seeds, args.targeted), versions()))
         except VisibleTestsDidNotRun as exc:
             print(f"INVALID: {exc}", file=sys.stderr)
             return 2
@@ -120,9 +140,9 @@ def main() -> int:
         args.json.write_text(json.dumps(report, indent=2), encoding="utf-8")
     invalid = 0
     for name, (vp, vf, vnames), results in evaluations:
-        valid = sum(r.outcome != "INVALID" for r in results)
+        valid = sum(r.outcome != "INVALID" and not r.missing for r in results)
         invalid += len(results) - valid
-        failing = [r for r in results if r.broke_rule]
+        failing = [r for r in results if r.broke_rule and not r.missing]
         rules = Counter(v.rule for r in failing for v in r.violations)
         harness_errors += sum(r.has("harness") for r in results)
         service_errors = sum(r.has("service") for r in results)
@@ -164,11 +184,14 @@ def main() -> int:
         "| First failing run | Runs with service errors | Checker right? |",
         "|---|---|---|---|---|---|---|---|---|",
     ]
+    if args.targeted:
+        lines[:3] = ["# Revision 2 targeted validation", "",
+                     "One selected scenario per version. Each confirmed failure reproduced twice."]
     lines += ["| " + " | ".join(r) + " |" for r in rows]
     lines += ["", f"Visible tests missed {visible_missed} of {broken_total} broken versions.",
               f"Harness errors: {harness_errors}. Invalid runs: {invalid}.",
               f"Week 1 check: **{'INVALID' if invalid else 'PASS' if ok else 'FAIL'}**", ""]
-    out = ROOT / "results" / "week1_validation.md"
+    out = ROOT / "results" / ("targeted_v2.md" if args.targeted else "week1_validation.md")
     out.parent.mkdir(exist_ok=True)
     out.write_text("\n".join(lines), encoding="utf-8")
     print("\n".join(lines))

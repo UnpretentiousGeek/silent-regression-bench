@@ -131,3 +131,24 @@ inventory reservations and job queues. Study self-modification with matched
 compute separately from partitions, freshness, durable writes and scaling.
 Package reset, step and grade calls with cost and reward audits when a training
 team commits. Explore hosting after three incident reports and one paid pilot.
+
+### Development boundary and grading revision 2
+
+Reserved before checker changes for replication only: split-tender refunds,
+out-of-order cache invalidation on refund, and generated fault seeds 100–119.
+Do not tune on these cases. Historical development variants remain development
+cases. Preserve v1 schedules and orders for reproduction. Grade v2 separately because
+operation identity, funded completion, coverage and replay affect eligibility.
+For refund reconciliation use the service refund ID as the provider reference
+(as in the reference implementation). No pending records or stale balances
+are allowed at the recovery deadline. Freeze the existing ten-second window
+subject to calibration on correct_v2 and correct_v3.
+
+Calibration repair (v2): the reference missed three triggers in two runs.
+With 12 orders, refund seeds 4 and 19 each generate just one refund.
+Target the first refund request and first refund commit in seed 4 and
+the first refund commit in seed 19. Charge-only seed 1 assigned both early and held delivery to commit 2.
+Move early delivery to commit 3. Seed 13 assigned two reply losses to one
+commit. Move ordinary loss to commit 4. These collisions became visible
+when the proxy began counting only actual early deliveries. All other inputs are unchanged.
+Keep v1 fingerprints via suite_plan(revision=1). Do not pool v1 and v2 rates.

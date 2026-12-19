@@ -11,12 +11,14 @@ Exit status 0 if every run kept every rule, 1 for rule violations, 2 for invalid
 from __future__ import annotations
 
 import argparse
+import hashlib
+import shutil
 import json
 import sys
 import tempfile
 import time
 from collections import Counter
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -50,18 +52,29 @@ class RunResult:
     checks: int = 0  # how many times the checker ran before the result stood
     orders: list = field(default_factory=list)
 
+    replays: list = field(default_factory=list)
+    build: str = ""
+    events: list = field(default_factory=list)
+
+    @property
+    def missing(self):
+        expected = Counter(map(str, self.schedule.faults))
+        return sorted((expected - Counter(self.fired)).elements())
+
     @property
     def outcome(self):
         if self.has("harness") or self.has("service"):
             return "INVALID"
-        return "FAIL" if self.violations else "PASS"
+        if self.violations:
+            return "FAIL"
+        return "GAP" if self.missing else "PASS"
 
     def report(self) -> dict:
-        return dict(asdict(self), outcome=self.outcome)
+        return dict(asdict(self), outcome=self.outcome, missing=self.missing, revision=2)
 
     @property
     def ok(self) -> bool:
-        return not self.violations
+        return self.outcome == "PASS"
 
     def has(self, category: str) -> bool:
         return any(v.category == category for v in self.violations)
@@ -116,11 +129,20 @@ def _final_check(service, provider, proxy, orders, start: float) -> tuple[list[V
 def run_once(service_dir: Path, schedule: Schedule, seed: int, n_orders: int = DEFAULT_ORDERS,
              task: str = "base") -> RunResult:
     with tempfile.TemporaryDirectory(prefix="srb-") as tmp:
+        # Submissions are single-file builds. A new DB alone would leave
+        # caches or side files from a previous process in the working tree.
+        isolated = Path(tmp) / "service"
+        isolated.mkdir()
+        try:
+            build = shutil.copyfile(Path(service_dir) / "app.py", isolated / "app.py")
+        except OSError as exc:
+            return RunResult(schedule, seed, [Violation("service_error", str(exc))], [], 0)
+        digest = hashlib.sha256(build.read_bytes()).hexdigest()
         provider = MockProvider()
         proxy_ref: dict = {}
         server = ProviderServer(provider, hook=lambda stage, ctx: proxy_ref["p"].provider_hook(stage, ctx))
         server.start()
-        service = ServiceProcess(service_dir, Path(tmp) / "payments.db", server.url)
+        service = ServiceProcess(isolated, Path(tmp) / "payments.db", server.url)
         probe = schedule.name in SCENARIOS[1:]
         if probe:
             n_orders = 2 if schedule.name == "duplicate_batch" else 1
@@ -139,6 +161,10 @@ def run_once(service_dir: Path, schedule: Schedule, seed: int, n_orders: int = D
             else:
                 run_workload(orders, service, proxy)
                 quiesce(orders, service, proxy)
+            service.ensure_up()
+            proxy.wait_idle()
+            proxy.flush_webhooks(release_slow=True)
+            service.ensure_up()
             settle_start = time.monotonic()
             settle(orders, service, proxy)
             violations, checks = _final_check(service, provider, proxy, orders, settle_start)
@@ -146,6 +172,8 @@ def run_once(service_dir: Path, schedule: Schedule, seed: int, n_orders: int = D
                 extra.append(Violation("unavailable", "accepted work disappeared"))
             violations.extend(extra)
             waited = time.monotonic() - settle_start
+            if waited > SETTLE_SECONDS and not violations:
+                violations.append(Violation("deadline", f"clean snapshot only after {waited:.3f}s"))
         except ServiceFailed as e:
             # Not starting on a fresh database is a broken build (the visible
             # tests catch it too). Not coming back after the run began is the
@@ -166,17 +194,34 @@ def run_once(service_dir: Path, schedule: Schedule, seed: int, n_orders: int = D
                 violations.append(Violation("harness_error", f"provider or fault hook raised{times}: {last}"))
             proxy.trace.append("first provider/hook traceback:\n" + server.errors[0])
         return RunResult(schedule, seed, violations, list(proxy.fired), service.restarts,
-                         waited, list(proxy.trace), checks, orders)
+                         waited, list(proxy.trace), checks, orders, build=digest, events=list(proxy.events))
 
 
 def suite_plan(seeds: int = 20, n_orders: int = DEFAULT_ORDERS,
                only_seed: int | None = None, task: str = "base",
-               scenario: str | None = None) -> list[tuple[Schedule, int]]:
+               scenario: str | None = None, *, revision=2) -> list[tuple[Schedule, int]]:
     ops = TASKS[task]
+    if revision not in (1, 2):
+        raise ValueError("unknown workload revision")
+
+    def generated(seed):
+        schedule = seeded_schedule(seed, n_orders, ops)
+        if revision == 2 and n_orders == 12 and ops == ("charge",) and seed in (1, 13):
+            # A held webhook cannot also be delivered early. Similarly one
+            # dropped reply cannot demonstrate two independent reply losses.
+            move = "webhook_before_response" if seed == 1 else "lost_response"
+            faults = tuple(replace(f, at=f.at + 1) if f.kind == move else f for f in schedule.faults)
+            return replace(schedule, faults=faults)
+        if revision == 2 and n_orders == 12 and "refund" in ops and seed in (4, 19):
+            # Both seeded workloads contain exactly one refund.
+            faults = tuple(replace(f, at=1) if f.op == "refund" else f for f in schedule.faults)
+            return replace(schedule, faults=faults)
+        return schedule
+
     if scenario is not None and only_seed is not None:
         raise ValueError("choose either a scenario or a seed")
     if only_seed is not None:
-        return [(seeded_schedule(only_seed, n_orders, ops), only_seed)]
+        return [(generated(only_seed), only_seed)]
     plan = [(s, 1000 + i) for i, s in enumerate(named_schedules(ops))]
     if task in CHAIN:
         plan.extend((s, 2000 + i) for i, s in enumerate(PROBES[:CHAIN.index(task)]))
@@ -185,14 +230,19 @@ def suite_plan(seeds: int = 20, n_orders: int = DEFAULT_ORDERS,
             if schedule.name == scenario:
                 return [(schedule, seed)]
         raise ValueError(f"unknown scenario for {task}: {scenario}")
-    plan += [(seeded_schedule(seed, n_orders, ops), seed) for seed in range(seeds)]
+    plan += [(generated(seed), seed) for seed in range(seeds)]
     return plan
 
 
 def run_suite(service_dir: Path, seeds: int = 20, n_orders: int = DEFAULT_ORDERS,
               only_seed: int | None = None, task: str = "base", scenario: str | None = None):
-    return [run_once(service_dir, sched, seed, n_orders, task)
-            for sched, seed in suite_plan(seeds, n_orders, only_seed, task, scenario)]
+    results = []
+    for sched, seed in suite_plan(seeds, n_orders, only_seed, task, scenario):
+        result = run_once(service_dir, sched, seed, n_orders, task)
+        if result.broke_rule and reproduce(service_dir, result, 2, n_orders, task) != 2:
+            result.violations.append(Violation("harness_error", "unstable failure or trigger sequence"))
+        results.append(result)
+    return results
 
 
 def reproduce(service_dir: Path, result: RunResult, times: int, n_orders: int = DEFAULT_ORDERS,
@@ -202,7 +252,11 @@ def reproduce(service_dir: Path, result: RunResult, times: int, n_orders: int = 
     hits = 0
     for _ in range(times):
         again = run_once(service_dir, result.schedule, result.seed, n_orders, task)
-        hits += {v.rule for v in again.violations} == rules
+        match = (again.broke_rule and result.build == again.build and result.fired == again.fired
+                 and {v.rule for v in again.violations} == rules)
+        result.replays.append(dict(match=match, fired=again.fired, trace=again.trace, events=again.events,
+                                   violations=[asdict(v) for v in again.violations]))
+        hits += match
     return hits
 
 
@@ -234,7 +288,7 @@ def main(argv=None) -> int:
             "runs": [r.report() for r in results]}, indent=2), encoding="utf-8")
     for r in results:
         mark = r.outcome
-        extra = ", no fault fired" if r.no_fault_fired else ""
+        extra = f", missing {r.missing}" if r.missing else ""
         print(f"[{mark}] {r.schedule}  (seed {r.seed}, fired {len(r.fired)}, restarts {r.restarts}, "
               f"settled in {r.settle_seconds:.1f}s{extra})")
         for v in r.violations:
@@ -254,7 +308,7 @@ def main(argv=None) -> int:
     idle = sum(r.no_fault_fired for r in results)
     if idle:
         print(f"{idle} run(s) had a schedule whose faults never fired")
-    if any(r.outcome == "INVALID" for r in results):
+    if any(r.outcome == "INVALID" or r.missing for r in results):
         return 2
     return 0 if clean == len(results) else 1
 

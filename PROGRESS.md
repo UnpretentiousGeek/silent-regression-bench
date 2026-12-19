@@ -1,30 +1,27 @@
 # Project progress
 
-Updated 2026-12-18 · **Revalidating against the December 17 plan**
+## Grading revision 2
 
-## Evidence so far
+- [Two calibration controls](results/calibration_v2.json) passed all 34 charge
+  schedules each. The slowest observed settlement was 1.37 seconds against
+  the 10-second window. The base service passed 34/34 and the partial refund
+  reference passed 42/42. See [schedule changes](PLAN.md#development-boundary-and-grading-revision-2).
+- [Targeted validation](results/targeted_v2.md) reproduced each historical
+  mutant's expected failure twice from clean state. Nine escaped visible
+  tests. The reject-all fixture and equal-amount refund identity checks are
+  in [the regression tests](tests_harness/test_revision.py). The original
+  [442-case matrix](results/week1_validation.md) is historical v1 evidence.
+- [Offline experiments](README.md#five-round-experiment) now compare adjacent
+  rounds on unchanged cases and report fixed baseline retention. Scripted
+  reference smoke runs passed all 15 submissions for each order (seeds 0 and 1).
+  Each matched set allows 25B tokens. The [budget projection](results/budget_v2.md)
+  uses seed 0 and assumed rates. No model performance or billing was measured.
 
-- [Original week 1 checks passed](results/week1_validation.md). All 442 checks were valid.
-  Three correct implementations passed. The checker caught all ten broken
-  versions, including nine the visible tests missed.
-- The [offline runner](README.md#five-round-experiment) supports five upgrades,
-  fresh controls, hints and matched budgets. Scripted outcomes validate grading
-  only. The [cost forecast](results/budget.md) is an estimate.
+## Before live experiments
 
-## Next session
-
-1. Reserve held-out variants and fault combinations before tuning. Audit
-   reject-all detection, deadline calibration, observed triggers and two clean
-   replays per failure. The old report does not establish these revised checks.
-2. Implement paired grading on unchanged obligations, the four rates and fixed
-   baseline retention. Test new, persistent, recovered and missing cases.
-3. Replace empty-file rebuilds with original-service starts for the revised
-   protocol. Add the guided arm, clean conversations and matched order controls.
-   Keep the short exploratory hint separate from the guided checklist.
-4. Test the live adapter offline, verify isolation and reprice all three arms
-   at 25B per matched set. Confirm models, rates and explicit spending approval.
-   The $1,000 pilot budget is pending. The $5,000–15,000 sponsorship is a target.
-5. Record the minimum gap, exclusions and analysis method before inspecting
-   comparisons. Use pilot variance to size held-out replication.
-
-See [the working plan](PLAN.md). Track outreach and papers in Notion.
+Run the full validation matrix and full trajectories on isolated infrastructure.
+Test a live adapter offline for conversation resets, tool boundaries, billed
+usage and time limits. Confirm prices and spending approval. Record the minimum
+meaningful difference, exclusions and analysis method before comparisons.
+Keep the [replication cases](PLAN.md#development-boundary-and-grading-revision-2)
+held out and use pilot variance to size the study.

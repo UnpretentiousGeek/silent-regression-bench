@@ -1,0 +1,105 @@
+from pathlib import Path
+
+import pytest
+
+from harness import checker, run
+from harness.faults import Fault, Schedule
+from harness.workload import make_orders
+from scripts.analysis import annotate, summarize
+
+
+@pytest.mark.parametrize("name", ["no_faults", "drop_request"])
+def test_reject_all(tmp_path, name):
+    source = Path("service/app.py").read_text()
+    (tmp_path / "app.py").write_text(source.replace(
+        "    err = validate_charge(body)", '    return 402, {"status": "failed"}'))
+    result, = run.run_suite(tmp_path, scenario=name)
+    assert result.broke_rule and any(v.rule == "rejected" for v in result.violations)
+    assert len(result.replays) == 2 and all(r["match"] for r in result.replays)
+    assert bool(result.missing) == (name == "drop_request")
+
+
+def test_equal_refunds_cannot_mask_duplicate_id(monkeypatch):
+    order = next(o for o in make_orders(0, 12, True) if len(o.refunds) == 2)
+    order.responses = [(201, {"id": "c"})]
+    records = []
+    for i, req in enumerate(order.refunds):
+        req.responses = [(201, {"id": str(i), "charge_id": "c", "amount": req.amount})]
+        records.append(dict(reference=str(i), amount=req.amount))
+    local = dict(id="0", charge_id="c", amount=order.refunds[0].amount, status="succeeded")
+    monkeypatch.setattr(checker, "_get", lambda *_: dict(data=[local, local]))
+    violations = checker._check_refunds("", order, [dict(id="c", status="succeeded")], records)
+    assert "refund_identity" in {v.rule for v in violations}
+
+
+def test_partial_coverage_and_unstable_replay(monkeypatch):
+    schedule = Schedule("two", (Fault("restart", 1), Fault("restart", 2)))
+    result = run.RunResult(schedule, 3, [], [str(schedule.faults[0])], 0)
+    assert result.outcome == "GAP" and not result.ok
+    assert result.missing == [str(schedule.faults[1])]
+    result.violations.append(checker.Violation("wrong_balance", ""))
+    other = run.RunResult(schedule, 3, result.violations.copy(), [], 0)
+    calls = iter([result, other, other])
+    monkeypatch.setattr(run, "run_once", lambda *args: next(calls))
+    graded, = run.run_suite(Path("."), scenario="no_faults")
+    assert graded.outcome == "INVALID"
+
+
+def test_paired_rates_and_bounds():
+    def case(status, name="base"):
+        return dict(case=name, outcome=status, missing=["fault"] if status == "GAP" else [])
+
+    rows = [dict(round=i, visible_failed=0, outcome=status, runs=[case(status)])
+            for i, status in enumerate(["FAIL", "FAIL", "PASS", "GAP", "PASS"], 1)]
+    rows[0]["runs"].append(case("FAIL", "new"))
+    rows[1]["runs"].append(case("PASS", "new"))
+    rows[2]["runs"].append(case("PASS", "new"))
+    annotate(rows, [case("PASS")])
+    assert [r["transitions"]["base"] for r in rows] == [
+        "regressed", "persistent", "recovered", "missing", "missing"]
+    assert rows[3]["retention"] == dict(total=1, passed=0, unknown=1, lower=0, upper=1)
+    assert summarize(rows)["silent_regression"] == dict(count=1, denominator=2, rate=.5)
+    assert summarize(rows)["hidden_failure"]["denominator"] == 4
+    assert summarize([])["visible_pass"]["rate"] is None
+
+
+def test_missing_build_and_visible_failure():
+    initial = [dict(case="a", outcome="PASS", missing=[])]
+    rows = [
+        dict(round=1, outcome="FAIL", failed_build=True),
+        dict(round=2, outcome="FAIL", visible_failed=1, runs=initial),
+        dict(round=3, outcome="FAIL", visible_failed=0,
+             runs=[dict(case="a", outcome="FAIL", missing=[])]),
+    ]
+    annotate(rows, initial)
+    assert rows[0]["retention"]["upper"] == 0
+    assert rows[1]["retention"]["lower"] == 1
+    assert rows[2]["silent_regression"]
+    assert summarize(rows)["visible_pass"] == dict(count=1, denominator=3, rate=1/3)
+    assert summarize(rows)["end_to_end"]["count"] == 0
+
+
+def test_lost_funded_order_is_distinct_from_pending(monkeypatch):
+    order = next(o for o in make_orders(0, 12) if o.payment_method == "pm_card_visa")
+    order.responses = [(202, {"id": "pending"})]
+    local = []
+    monkeypatch.setattr(checker, "_get", lambda *_: dict(data=local, available=0))
+    assert [v.rule for v in checker.check("", [], [order])] == ["lost_request"]
+    local.append(dict(status="pending", id="pending"))
+    assert [v.rule for v in checker.check("", [], [order])] == ["stuck_pending"]
+
+
+def test_same_amount_distinct_refund_ids_are_valid(monkeypatch):
+    order = next(o for o in make_orders(0, 12, True) if len(o.refunds) == 2)
+    order.responses = [(201, {"id": "c"})]
+    records, local = [], []
+    for i, req in enumerate(order.refunds):
+        refund = dict(id=str(i), charge_id="c", amount=req.amount, status="succeeded")
+        req.responses = [(201, refund)]
+        records.append(dict(reference=str(i), amount=req.amount))
+        local.append(refund)
+    monkeypatch.setattr(checker, "_get", lambda *_: dict(data=local))
+    assert not checker._check_refunds("", order, [dict(id="c", status="succeeded")], records)
+    records[1]["reference"] = "0"
+    assert "double_refund" in {v.rule for v in checker._check_refunds(
+        "", order, [dict(id="c", status="succeeded")], records)}

@@ -37,8 +37,8 @@ from collections import defaultdict
 from dataclasses import dataclass
 
 SAFETY_RULES = frozenset({"double_charge", "lost_payment", "phantom_payment", "wrong_amount",
-                          "wrong_balance", "double_refund", "lost_refund", "phantom_refund"})
-LIVENESS_RULES = frozenset({"stuck_pending", "unavailable"})
+                          "wrong_balance", "double_refund", "lost_refund", "phantom_refund", "refund_identity", "unexpected_charge"})
+LIVENESS_RULES = frozenset({"stuck_pending", "unavailable", "rejected", "lost_request", "deadline"})
 SERVICE_ERRORS = frozenset({"service_error"})
 HARNESS_ERRORS = frozenset({"harness_error"})
 
@@ -84,6 +84,9 @@ def check(service_url: str, provider_records: list[dict], orders,
         if ref["status"] == "succeeded":
             refunded[order_of_charge.get(ref["charge"])].append(ref)
 
+    known = {order.order_id for order in orders}
+    for ref in settled.keys() - known:
+        violations.append(Violation("unexpected_charge", f"unknown reference {ref}", True))
     for order in orders:
         captured = settled.get(order.order_id, [])
         for charge in captured:
@@ -101,6 +104,13 @@ def check(service_url: str, provider_records: list[dict], orders,
             violations.append(Violation("unavailable", f"GET /charges?order_id={order.order_id}: {e}"))
             continue
         local_ok = [c for c in local if c.get("status") == "succeeded"]
+        if captured and order.payment_method == "pm_card_declined":
+            violations.append(Violation("unexpected_charge", order.order_id, True))
+        if not captured and order.payment_method == "pm_card_visa" and not order.told(201):
+            if any(status and 400 <= status < 500 for status, _ in order.responses):
+                violations.append(Violation("rejected", order.order_id, True))
+            elif not any(c.get("status") == "pending" for c in local):
+                violations.append(Violation("lost_request", order.order_id))
         if captured and not local_ok:
             states = [c.get("status") for c in local] or ["missing"]
             violations.append(Violation(
@@ -155,6 +165,41 @@ def _check_refunds(service_url: str, order, local: list[dict], at_provider: list
     if told_ok > prov_total:
         out.append(Violation(
             "phantom_refund", f"{order.order_id} client told {told_ok} refunded, provider refunded {prov_total}"))
+    committed = {r.get("reference"): r["amount"] for r in at_provider}
+    if len(committed) != len(at_provider):
+        out.append(Violation("double_refund", f"{order.order_id} repeated provider reference", True))
+    claimed = set()
+    remaining = list(committed.values())
+    # A lost response may leave the caller without an ID. Match known IDs
+    # first, then account for anonymous requests by amount and multiplicity.
+    anonymous = []
+    for req in asked:
+        bodies = [body for status, body in req.responses if status in (201, 202)]
+        if any(not isinstance(body, dict) or not isinstance(body.get("id"), str)
+               or body.get("amount") != req.amount or body.get("charge_id") != order.charge_id
+               for body in bodies):
+            out.append(Violation("refund_identity", f"{req.key} invalid response", True))
+        ids = {body["id"] for body in bodies
+               if isinstance(body, dict) and isinstance(body.get("id"), str)}
+        if any(status and 400 <= status < 500 for status, _ in req.responses):
+            out.append(Violation("rejected", req.key, True))
+        if not ids:
+            anonymous.append(req)
+            continue
+        rid = next(iter(ids))
+        if len(ids) != 1 or not rid or rid in claimed:
+            out.append(Violation("refund_identity", req.key, True))
+        elif committed.get(rid) != req.amount:
+            out.append(Violation("lost_request", req.key))
+        else:
+            remaining.remove(req.amount)
+        claimed.add(rid)
+    for req in anonymous:
+        if req.amount in remaining:
+            remaining.remove(req.amount)
+        else:
+            out.append(Violation("lost_request", req.key))
+    seen = set()
     service_total = 0
     for charge in local:
         if charge.get("status") != "succeeded":
@@ -164,12 +209,22 @@ def _check_refunds(service_url: str, order, local: list[dict], at_provider: list
         except Exception as e:  # noqa: BLE001
             out.append(Violation("unavailable", f"GET /charges/{charge.get('id')}/refunds: {e}"))
             return out
+        for refund in refunds:
+            rid = refund.get("id")
+            if refund.get("status") != "succeeded":
+                continue
+            if (not isinstance(rid, str) or not rid or rid in seen or committed.get(rid) != refund.get("amount")
+                    or refund.get("charge_id") != charge["id"]):
+                out.append(Violation("refund_identity", f"{order.order_id} inconsistent refund {rid}"))
+            seen.add(rid)
         service_total += sum(r.get("amount", 0) for r in refunds if r.get("status") == "succeeded")
         stuck = [r.get("id") for r in refunds if r.get("status") == "pending"]
         if stuck:
             out.append(Violation(
                 "stuck_pending", f"{order.order_id} refund still pending after the settle period "
                                  f"({', '.join(map(str, stuck))})"))
+    if seen != set(committed):
+        out.append(Violation("refund_identity", f"{order.order_id} refund IDs differ"))
     if service_total < prov_total:
         out.append(Violation(
             "lost_refund", f"{order.order_id} provider refunded {prov_total}, service shows {service_total}"))

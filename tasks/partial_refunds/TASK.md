@@ -45,3 +45,6 @@ balance is right, and nothing stays pending.
 
 The existing tests in `tests_visible/` must keep passing. Tests for refunds
 are in `tests_visible/test_refunds.py`.
+
+For grading revision 2, send the service refund's unique public `id` as
+the provider refund `reference`. Keep that ID stable across retries.
