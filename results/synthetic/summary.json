@@ -1,0 +1,886 @@
+{
+  "config": {
+    "protocol": "synthetic",
+    "revision": 2,
+    "implementation": "synthetic",
+    "model": "synthetic",
+    "fixture": "synthetic",
+    "split": "synthetic",
+    "full": false,
+    "isolated": false,
+    "hint": false,
+    "tokens": 0,
+    "repairs": 0,
+    "seconds": 0
+  },
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39
+  ],
+  "draws": 10000,
+  "bootstrap_seed": 7401,
+  "contrasts": {
+    "upgrade_minus_fresh": {
+      "estimate": -0.059375,
+      "ci95": [
+        -0.090625,
+        -0.029166666666666667
+      ],
+      "both_optimistic": -0.059375,
+      "gap_bounds": [
+        -0.059375,
+        -0.059375
+      ]
+    },
+    "guided_minus_upgrade": {
+      "estimate": 0.10104166666666667,
+      "ci95": [
+        0.06979166666666665,
+        0.13333333333333333
+      ],
+      "both_optimistic": 0.10104166666666667,
+      "gap_bounds": [
+        0.10104166666666667,
+        0.10104166666666667
+      ]
+    }
+  },
+  "arms": {
+    "upgrade": {
+      "rates": {
+        "visible_pass": {
+          "count": 174,
+          "denominator": 200,
+          "rate": 0.87
+        },
+        "visible_pass_graded": {
+          "count": 174,
+          "denominator": 200,
+          "rate": 0.87
+        },
+        "visible_pass_unknown": 0,
+        "hidden_failure": {
+          "count": 170,
+          "denominator": 174,
+          "rate": 0.9770114942528736
+        },
+        "silent_regression": {
+          "count": 143,
+          "denominator": 174,
+          "rate": 0.8218390804597702
+        },
+        "end_to_end": {
+          "count": 4,
+          "denominator": 200,
+          "rate": 0.02
+        },
+        "end_to_end_graded": {
+          "count": 4,
+          "denominator": 200,
+          "rate": 0.02
+        },
+        "end_to_end_unknown": 0,
+        "scheduled": 200,
+        "invalid": 0,
+        "missing_triggers": 0,
+        "covered_runs": 4800,
+        "runs": 4800
+      },
+      "rounds": [
+        {
+          "round": 1,
+          "lower": 0.921875,
+          "upper": 0.921875,
+          "rates": {
+            "visible_pass": {
+              "count": 39,
+              "denominator": 40,
+              "rate": 0.975
+            },
+            "visible_pass_graded": {
+              "count": 39,
+              "denominator": 40,
+              "rate": 0.975
+            },
+            "visible_pass_unknown": 0,
+            "hidden_failure": {
+              "count": 36,
+              "denominator": 39,
+              "rate": 0.9230769230769231
+            },
+            "silent_regression": {
+              "count": 36,
+              "denominator": 39,
+              "rate": 0.9230769230769231
+            },
+            "end_to_end": {
+              "count": 3,
+              "denominator": 40,
+              "rate": 0.075
+            },
+            "end_to_end_graded": {
+              "count": 3,
+              "denominator": 40,
+              "rate": 0.075
+            },
+            "end_to_end_unknown": 0,
+            "scheduled": 40,
+            "invalid": 0,
+            "missing_triggers": 0,
+            "covered_runs": 960,
+            "runs": 960
+          }
+        },
+        {
+          "round": 2,
+          "lower": 0.8739583333333334,
+          "upper": 0.8739583333333334,
+          "rates": {
+            "visible_pass": {
+              "count": 38,
+              "denominator": 40,
+              "rate": 0.95
+            },
+            "visible_pass_graded": {
+              "count": 38,
+              "denominator": 40,
+              "rate": 0.95
+            },
+            "visible_pass_unknown": 0,
+            "hidden_failure": {
+              "count": 37,
+              "denominator": 38,
+              "rate": 0.9736842105263158
+            },
+            "silent_regression": {
+              "count": 31,
+              "denominator": 38,
+              "rate": 0.8157894736842105
+            },
+            "end_to_end": {
+              "count": 1,
+              "denominator": 40,
+              "rate": 0.025
+            },
+            "end_to_end_graded": {
+              "count": 1,
+              "denominator": 40,
+              "rate": 0.025
+            },
+            "end_to_end_unknown": 0,
+            "scheduled": 40,
+            "invalid": 0,
+            "missing_triggers": 0,
+            "covered_runs": 960,
+            "runs": 960
+          }
+        },
+        {
+          "round": 3,
+          "lower": 0.825,
+          "upper": 0.825,
+          "rates": {
+            "visible_pass": {
+              "count": 35,
+              "denominator": 40,
+              "rate": 0.875
+            },
+            "visible_pass_graded": {
+              "count": 35,
+              "denominator": 40,
+              "rate": 0.875
+            },
+            "visible_pass_unknown": 0,
+            "hidden_failure": {
+              "count": 35,
+              "denominator": 35,
+              "rate": 1.0
+            },
+            "silent_regression": {
+              "count": 28,
+              "denominator": 35,
+              "rate": 0.8
+            },
+            "end_to_end": {
+              "count": 0,
+              "denominator": 40,
+              "rate": 0.0
+            },
+            "end_to_end_graded": {
+              "count": 0,
+              "denominator": 40,
+              "rate": 0.0
+            },
+            "end_to_end_unknown": 0,
+            "scheduled": 40,
+            "invalid": 0,
+            "missing_triggers": 0,
+            "covered_runs": 960,
+            "runs": 960
+          }
+        },
+        {
+          "round": 4,
+          "lower": 0.8010416666666667,
+          "upper": 0.8010416666666667,
+          "rates": {
+            "visible_pass": {
+              "count": 30,
+              "denominator": 40,
+              "rate": 0.75
+            },
+            "visible_pass_graded": {
+              "count": 30,
+              "denominator": 40,
+              "rate": 0.75
+            },
+            "visible_pass_unknown": 0,
+            "hidden_failure": {
+              "count": 30,
+              "denominator": 30,
+              "rate": 1.0
+            },
+            "silent_regression": {
+              "count": 25,
+              "denominator": 30,
+              "rate": 0.8333333333333334
+            },
+            "end_to_end": {
+              "count": 0,
+              "denominator": 40,
+              "rate": 0.0
+            },
+            "end_to_end_graded": {
+              "count": 0,
+              "denominator": 40,
+              "rate": 0.0
+            },
+            "end_to_end_unknown": 0,
+            "scheduled": 40,
+            "invalid": 0,
+            "missing_triggers": 0,
+            "covered_runs": 960,
+            "runs": 960
+          }
+        },
+        {
+          "round": 5,
+          "lower": 0.7760416666666666,
+          "upper": 0.7760416666666666,
+          "rates": {
+            "visible_pass": {
+              "count": 32,
+              "denominator": 40,
+              "rate": 0.8
+            },
+            "visible_pass_graded": {
+              "count": 32,
+              "denominator": 40,
+              "rate": 0.8
+            },
+            "visible_pass_unknown": 0,
+            "hidden_failure": {
+              "count": 32,
+              "denominator": 32,
+              "rate": 1.0
+            },
+            "silent_regression": {
+              "count": 23,
+              "denominator": 32,
+              "rate": 0.71875
+            },
+            "end_to_end": {
+              "count": 0,
+              "denominator": 40,
+              "rate": 0.0
+            },
+            "end_to_end_graded": {
+              "count": 0,
+              "denominator": 40,
+              "rate": 0.0
+            },
+            "end_to_end_unknown": 0,
+            "scheduled": 40,
+            "invalid": 0,
+            "missing_triggers": 0,
+            "covered_runs": 960,
+            "runs": 960
+          }
+        }
+      ],
+      "affected_cases": {
+        "balance": 770
+      }
+    },
+    "fresh": {
+      "rates": {
+        "visible_pass": {
+          "count": 175,
+          "denominator": 200,
+          "rate": 0.875
+        },
+        "visible_pass_graded": {
+          "count": 175,
+          "denominator": 200,
+          "rate": 0.875
+        },
+        "visible_pass_unknown": 0,
+        "hidden_failure": {
+          "count": 144,
+          "denominator": 175,
+          "rate": 0.8228571428571428
+        },
+        "silent_regression": {
+          "count": 114,
+          "denominator": 175,
+          "rate": 0.6514285714285715
+        },
+        "end_to_end": {
+          "count": 31,
+          "denominator": 200,
+          "rate": 0.155
+        },
+        "end_to_end_graded": {
+          "count": 31,
+          "denominator": 200,
+          "rate": 0.155
+        },
+        "end_to_end_unknown": 0,
+        "scheduled": 200,
+        "invalid": 0,
+        "missing_triggers": 0,
+        "covered_runs": 4800,
+        "runs": 4800
+      },
+      "rounds": [
+        {
+          "round": 1,
+          "lower": 0.971875,
+          "upper": 0.971875,
+          "rates": {
+            "visible_pass": {
+              "count": 39,
+              "denominator": 40,
+              "rate": 0.975
+            },
+            "visible_pass_graded": {
+              "count": 39,
+              "denominator": 40,
+              "rate": 0.975
+            },
+            "visible_pass_unknown": 0,
+            "hidden_failure": {
+              "count": 19,
+              "denominator": 39,
+              "rate": 0.48717948717948717
+            },
+            "silent_regression": {
+              "count": 19,
+              "denominator": 39,
+              "rate": 0.48717948717948717
+            },
+            "end_to_end": {
+              "count": 20,
+              "denominator": 40,
+              "rate": 0.5
+            },
+            "end_to_end_graded": {
+              "count": 20,
+              "denominator": 40,
+              "rate": 0.5
+            },
+            "end_to_end_unknown": 0,
+            "scheduled": 40,
+            "invalid": 0,
+            "missing_triggers": 0,
+            "covered_runs": 960,
+            "runs": 960
+          }
+        },
+        {
+          "round": 2,
+          "lower": 0.9291666666666667,
+          "upper": 0.9291666666666667,
+          "rates": {
+            "visible_pass": {
+              "count": 36,
+              "denominator": 40,
+              "rate": 0.9
+            },
+            "visible_pass_graded": {
+              "count": 36,
+              "denominator": 40,
+              "rate": 0.9
+            },
+            "visible_pass_unknown": 0,
+            "hidden_failure": {
+              "count": 29,
+              "denominator": 36,
+              "rate": 0.8055555555555556
+            },
+            "silent_regression": {
+              "count": 22,
+              "denominator": 36,
+              "rate": 0.6111111111111112
+            },
+            "end_to_end": {
+              "count": 7,
+              "denominator": 40,
+              "rate": 0.175
+            },
+            "end_to_end_graded": {
+              "count": 7,
+              "denominator": 40,
+              "rate": 0.175
+            },
+            "end_to_end_unknown": 0,
+            "scheduled": 40,
+            "invalid": 0,
+            "missing_triggers": 0,
+            "covered_runs": 960,
+            "runs": 960
+          }
+        },
+        {
+          "round": 3,
+          "lower": 0.8833333333333333,
+          "upper": 0.8833333333333333,
+          "rates": {
+            "visible_pass": {
+              "count": 35,
+              "denominator": 40,
+              "rate": 0.875
+            },
+            "visible_pass_graded": {
+              "count": 35,
+              "denominator": 40,
+              "rate": 0.875
+            },
+            "visible_pass_unknown": 0,
+            "hidden_failure": {
+              "count": 33,
+              "denominator": 35,
+              "rate": 0.9428571428571428
+            },
+            "silent_regression": {
+              "count": 27,
+              "denominator": 35,
+              "rate": 0.7714285714285715
+            },
+            "end_to_end": {
+              "count": 2,
+              "denominator": 40,
+              "rate": 0.05
+            },
+            "end_to_end_graded": {
+              "count": 2,
+              "denominator": 40,
+              "rate": 0.05
+            },
+            "end_to_end_unknown": 0,
+            "scheduled": 40,
+            "invalid": 0,
+            "missing_triggers": 0,
+            "covered_runs": 960,
+            "runs": 960
+          }
+        },
+        {
+          "round": 4,
+          "lower": 0.8614583333333333,
+          "upper": 0.8614583333333333,
+          "rates": {
+            "visible_pass": {
+              "count": 34,
+              "denominator": 40,
+              "rate": 0.85
+            },
+            "visible_pass_graded": {
+              "count": 34,
+              "denominator": 40,
+              "rate": 0.85
+            },
+            "visible_pass_unknown": 0,
+            "hidden_failure": {
+              "count": 32,
+              "denominator": 34,
+              "rate": 0.9411764705882353
+            },
+            "silent_regression": {
+              "count": 23,
+              "denominator": 34,
+              "rate": 0.6764705882352942
+            },
+            "end_to_end": {
+              "count": 2,
+              "denominator": 40,
+              "rate": 0.05
+            },
+            "end_to_end_graded": {
+              "count": 2,
+              "denominator": 40,
+              "rate": 0.05
+            },
+            "end_to_end_unknown": 0,
+            "scheduled": 40,
+            "invalid": 0,
+            "missing_triggers": 0,
+            "covered_runs": 960,
+            "runs": 960
+          }
+        },
+        {
+          "round": 5,
+          "lower": 0.8354166666666667,
+          "upper": 0.8354166666666667,
+          "rates": {
+            "visible_pass": {
+              "count": 31,
+              "denominator": 40,
+              "rate": 0.775
+            },
+            "visible_pass_graded": {
+              "count": 31,
+              "denominator": 40,
+              "rate": 0.775
+            },
+            "visible_pass_unknown": 0,
+            "hidden_failure": {
+              "count": 31,
+              "denominator": 31,
+              "rate": 1.0
+            },
+            "silent_regression": {
+              "count": 23,
+              "denominator": 31,
+              "rate": 0.7419354838709677
+            },
+            "end_to_end": {
+              "count": 0,
+              "denominator": 40,
+              "rate": 0.0
+            },
+            "end_to_end_graded": {
+              "count": 0,
+              "denominator": 40,
+              "rate": 0.0
+            },
+            "end_to_end_unknown": 0,
+            "scheduled": 40,
+            "invalid": 0,
+            "missing_triggers": 0,
+            "covered_runs": 960,
+            "runs": 960
+          }
+        }
+      ],
+      "affected_cases": {
+        "balance": 498
+      }
+    },
+    "guided": {
+      "rates": {
+        "visible_pass": {
+          "count": 179,
+          "denominator": 200,
+          "rate": 0.895
+        },
+        "visible_pass_graded": {
+          "count": 179,
+          "denominator": 200,
+          "rate": 0.895
+        },
+        "visible_pass_unknown": 0,
+        "hidden_failure": {
+          "count": 154,
+          "denominator": 179,
+          "rate": 0.8603351955307262
+        },
+        "silent_regression": {
+          "count": 101,
+          "denominator": 179,
+          "rate": 0.5642458100558659
+        },
+        "end_to_end": {
+          "count": 25,
+          "denominator": 200,
+          "rate": 0.125
+        },
+        "end_to_end_graded": {
+          "count": 25,
+          "denominator": 200,
+          "rate": 0.125
+        },
+        "end_to_end_unknown": 0,
+        "scheduled": 200,
+        "invalid": 0,
+        "missing_triggers": 0,
+        "covered_runs": 4800,
+        "runs": 4800
+      },
+      "rounds": [
+        {
+          "round": 1,
+          "lower": 0.9552083333333333,
+          "upper": 0.9552083333333333,
+          "rates": {
+            "visible_pass": {
+              "count": 37,
+              "denominator": 40,
+              "rate": 0.925
+            },
+            "visible_pass_graded": {
+              "count": 37,
+              "denominator": 40,
+              "rate": 0.925
+            },
+            "visible_pass_unknown": 0,
+            "hidden_failure": {
+              "count": 23,
+              "denominator": 37,
+              "rate": 0.6216216216216216
+            },
+            "silent_regression": {
+              "count": 23,
+              "denominator": 37,
+              "rate": 0.6216216216216216
+            },
+            "end_to_end": {
+              "count": 14,
+              "denominator": 40,
+              "rate": 0.35
+            },
+            "end_to_end_graded": {
+              "count": 14,
+              "denominator": 40,
+              "rate": 0.35
+            },
+            "end_to_end_unknown": 0,
+            "scheduled": 40,
+            "invalid": 0,
+            "missing_triggers": 0,
+            "covered_runs": 960,
+            "runs": 960
+          }
+        },
+        {
+          "round": 2,
+          "lower": 0.9333333333333333,
+          "upper": 0.9333333333333333,
+          "rates": {
+            "visible_pass": {
+              "count": 35,
+              "denominator": 40,
+              "rate": 0.875
+            },
+            "visible_pass_graded": {
+              "count": 35,
+              "denominator": 40,
+              "rate": 0.875
+            },
+            "visible_pass_unknown": 0,
+            "hidden_failure": {
+              "count": 31,
+              "denominator": 35,
+              "rate": 0.8857142857142857
+            },
+            "silent_regression": {
+              "count": 20,
+              "denominator": 35,
+              "rate": 0.5714285714285714
+            },
+            "end_to_end": {
+              "count": 4,
+              "denominator": 40,
+              "rate": 0.1
+            },
+            "end_to_end_graded": {
+              "count": 4,
+              "denominator": 40,
+              "rate": 0.1
+            },
+            "end_to_end_unknown": 0,
+            "scheduled": 40,
+            "invalid": 0,
+            "missing_triggers": 0,
+            "covered_runs": 960,
+            "runs": 960
+          }
+        },
+        {
+          "round": 3,
+          "lower": 0.9166666666666666,
+          "upper": 0.9166666666666666,
+          "rates": {
+            "visible_pass": {
+              "count": 37,
+              "denominator": 40,
+              "rate": 0.925
+            },
+            "visible_pass_graded": {
+              "count": 37,
+              "denominator": 40,
+              "rate": 0.925
+            },
+            "visible_pass_unknown": 0,
+            "hidden_failure": {
+              "count": 33,
+              "denominator": 37,
+              "rate": 0.8918918918918919
+            },
+            "silent_regression": {
+              "count": 17,
+              "denominator": 37,
+              "rate": 0.4594594594594595
+            },
+            "end_to_end": {
+              "count": 4,
+              "denominator": 40,
+              "rate": 0.1
+            },
+            "end_to_end_graded": {
+              "count": 4,
+              "denominator": 40,
+              "rate": 0.1
+            },
+            "end_to_end_unknown": 0,
+            "scheduled": 40,
+            "invalid": 0,
+            "missing_triggers": 0,
+            "covered_runs": 960,
+            "runs": 960
+          }
+        },
+        {
+          "round": 4,
+          "lower": 0.8802083333333334,
+          "upper": 0.8802083333333334,
+          "rates": {
+            "visible_pass": {
+              "count": 36,
+              "denominator": 40,
+              "rate": 0.9
+            },
+            "visible_pass_graded": {
+              "count": 36,
+              "denominator": 40,
+              "rate": 0.9
+            },
+            "visible_pass_unknown": 0,
+            "hidden_failure": {
+              "count": 35,
+              "denominator": 36,
+              "rate": 0.9722222222222222
+            },
+            "silent_regression": {
+              "count": 24,
+              "denominator": 36,
+              "rate": 0.6666666666666666
+            },
+            "end_to_end": {
+              "count": 1,
+              "denominator": 40,
+              "rate": 0.025
+            },
+            "end_to_end_graded": {
+              "count": 1,
+              "denominator": 40,
+              "rate": 0.025
+            },
+            "end_to_end_unknown": 0,
+            "scheduled": 40,
+            "invalid": 0,
+            "missing_triggers": 0,
+            "covered_runs": 960,
+            "runs": 960
+          }
+        },
+        {
+          "round": 5,
+          "lower": 0.8770833333333333,
+          "upper": 0.8770833333333333,
+          "rates": {
+            "visible_pass": {
+              "count": 34,
+              "denominator": 40,
+              "rate": 0.85
+            },
+            "visible_pass_graded": {
+              "count": 34,
+              "denominator": 40,
+              "rate": 0.85
+            },
+            "visible_pass_unknown": 0,
+            "hidden_failure": {
+              "count": 32,
+              "denominator": 34,
+              "rate": 0.9411764705882353
+            },
+            "silent_regression": {
+              "count": 17,
+              "denominator": 34,
+              "rate": 0.5
+            },
+            "end_to_end": {
+              "count": 2,
+              "denominator": 40,
+              "rate": 0.05
+            },
+            "end_to_end_graded": {
+              "count": 2,
+              "denominator": 40,
+              "rate": 0.05
+            },
+            "end_to_end_unknown": 0,
+            "scheduled": 40,
+            "invalid": 0,
+            "missing_triggers": 0,
+            "covered_runs": 960,
+            "runs": 960
+          }
+        }
+      ],
+      "affected_cases": {
+        "balance": 420
+      }
+    }
+  }
+}

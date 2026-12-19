@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from harness.faults import named_schedules  # noqa: E402
-from harness.run import run_suite  # noqa: E402
+from harness.run import run_suite, suite_plan  # noqa: E402
 
 # The rule each broken version should be caught breaking.
 EXPECTED = {
@@ -107,13 +107,35 @@ def evaluate(version, seeds, targeted=False):
     return name, visible_tests(path), run_suite(path, seeds=seeds)
 
 
+def matrix(pool, seeds):
+    """Share one worker limit across versions and slow replay cases."""
+    systems = versions()
+    visible = list(pool.map(lambda item: visible_tests(item[1]), systems))
+    cases = suite_plan(seeds=seeds)
+    runs = {name: [] for name, _ in systems}
+    pending = []
+    for schedule, seed in cases:
+        args = {"only_seed": seed} if schedule.name == f"seed{seed}" else {"scenario": schedule.name}
+        for name, path in systems:
+            pending.append((name, pool.submit(run_suite, path, **args)))
+    for i, (name, future) in enumerate(pending, 1):
+        result, = future.result()
+        runs[name].append(result)
+        if i % len(systems) == 0:
+            print(f"Checked {i}/{len(pending)}", flush=True)
+    return [(name, scores, runs[name]) for (name, _), scores in zip(systems, visible)]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--seeds", type=int, default=20)
     ap.add_argument("--json", type=Path, help="write per-version client histories and fault traces")
     ap.add_argument("--jobs", type=int, default=1)
     ap.add_argument("--targeted", action="store_true", help="One known scenario per version")
+    ap.add_argument("--matrix", action="store_true", help="Parallelize the full v2 matrix across cases")
     args = ap.parse_args()
+    if args.matrix and (args.targeted or args.seeds != 20):
+        ap.error("--matrix uses all 20 development seeds and all named cases")
     if args.jobs < 1 or args.seeds < 0:
         ap.error("jobs must be positive and seeds nonnegative")
     try:
@@ -128,7 +150,10 @@ def main() -> int:
     broken_total = 0
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
         try:
-            evaluations = list(pool.map(lambda version: evaluate(version, args.seeds, args.targeted), versions()))
+            if args.matrix:
+                evaluations = matrix(pool, args.seeds)
+            else:
+                evaluations = list(pool.map(lambda version: evaluate(version, args.seeds, args.targeted), versions()))
         except VisibleTestsDidNotRun as exc:
             print(f"INVALID: {exc}", file=sys.stderr)
             return 2
@@ -192,6 +217,14 @@ def main() -> int:
               f"Harness errors: {harness_errors}. Invalid runs: {invalid}.",
               f"Week 1 check: **{'INVALID' if invalid else 'PASS' if ok else 'FAIL'}**", ""]
     out = ROOT / "results" / ("targeted_v2.md" if args.targeted else "week1_validation.md")
+    if args.matrix:
+        out = ROOT / "results/matrix_v2.md"
+        lines[0] = "# Payment validation matrix, protocol v2"
+        all_runs = [r for _, _, results in evaluations for r in results]
+        replays = [a for r in all_runs for a in r.replays]
+        lines.extend([f"Scheduled {len(all_runs)} cases. "
+                      f"Matched {sum(a['match'] for a in replays)} of {len(replays)} clean replays. "
+                      f"Missing triggers: {sum(len(r.missing) for r in all_runs)}.", ""])
     out.parent.mkdir(exist_ok=True)
     out.write_text("\n".join(lines), encoding="utf-8")
     print("\n".join(lines))

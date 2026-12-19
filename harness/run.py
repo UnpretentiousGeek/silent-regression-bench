@@ -245,16 +245,26 @@ def run_suite(service_dir: Path, seeds: int = 20, n_orders: int = DEFAULT_ORDERS
     return results
 
 
+def failure_signature(result):
+    """Retain operation IDs, evidence and multiplicity, ignoring list order.
+
+    Deadline measurements vary across replays. Other details are compared
+    conservatively, so changing evidence requires investigation.
+    """
+    return Counter((v.rule, "" if v.rule == "deadline" else v.detail)
+                   for v in result.violations)
+
+
 def reproduce(service_dir: Path, result: RunResult, times: int, n_orders: int = DEFAULT_ORDERS,
               task: str = "base") -> int:
     """Rerun a failing run; return how many reruns failed the same rules."""
-    rules = {v.rule for v in result.violations}
+    signature = failure_signature(result)
     hits = 0
     for _ in range(times):
         again = run_once(service_dir, result.schedule, result.seed, n_orders, task)
         match = (again.broke_rule and result.build == again.build and result.fired == again.fired
-                 and {v.rule for v in again.violations} == rules)
-        result.replays.append(dict(match=match, fired=again.fired, trace=again.trace, events=again.events,
+                 and failure_signature(again) == signature)
+        result.replays.append(dict(match=match, build=again.build, fired=again.fired, trace=again.trace, events=again.events,
                                    violations=[asdict(v) for v in again.violations]))
         hits += match
     return hits

@@ -3,8 +3,8 @@
 ## Paper 1 scope · 18 December 2026
 
 Only the [payment study](PLAN.md#payment-study) is required. The evidence below
-comes from harness validation and scripted controls. Complete v2 replay, freeze
-the analysis plan, validate the live adapter and run the approved payment pilot
+comes from harness validation and scripted controls. Use the
+[offline freeze](PAYMENT_PROTOCOL.md) and run the approved payment pilot
 before allocating engineering resources to [optional replication studies](PLAN.md#optional-replication-studies).
 Record feasibility criteria before viewing outcomes. Report null results.
 
@@ -27,15 +27,28 @@ Record feasibility criteria before viewing outcomes. Report null results.
 - Compilation checks use the submitted bytes and classify syntax, encoding
   and compiler limit errors as failed builds. Lone surrogates remain hashable
   and countable for usage tracking even when the submission fails.
-  Visible and end-to-end success
-  use all scheduled submissions, with graded rates and unknown counts alongside
+  Visible and end-to-end success use all scheduled submissions, with
+  graded rates and unknown counts alongside
   ([tests](tests_harness/test_revision.py)).
+
+## Offline payment freeze 1
+
+- [Full development matrix](results/matrix_v2.md) passed. All 442 grades
+  were valid. All 181 failing runs reproduced twice with
+  matching evidence, including operation IDs. No expected trigger was missed.
+  The matrix used trusted local fixtures. This is separate from the Docker checks.
+- [Mock adapter and isolation checks](tests_harness/test_offline.py) cover
+  the real SDK with intercepted HTTP, isolated service execution, usage
+  ceilings and reset prompts. Smoke checks also cover restart and refund
+  response loss. No real model or billing data was collected.
+- [Synthetic analysis](results/synthetic/summary.json) and
+  [plots](results/synthetic/trajectories.pdf) exercise paired resampling.
+  The split tests use stubs. No reserved schedules or variants were exercised.
 
 ## Before live experiments
 
-Run the full validation matrix and full trajectories on isolated infrastructure.
-Test a live adapter offline for conversation resets, tool boundaries, billed
-usage and time limits. Confirm prices and spending approval. Record the minimum
-meaningful difference, exclusions and analysis method before comparisons.
-Keep the [replication cases](PLAN.md#development-boundary-and-grading-revision-2)
-held out and use pilot variance to size the study.
+Confirm the [freeze](PAYMENT_PROTOCOL.md), model IDs, rates, account spending
+limits, credits and explicit approval. Recheck isolation and full trajectories
+on dedicated workers. Validate each independent payment baseline. Review the
+pilot variance before allocating replication runs. Keep reserved variants
+unseen during development.
