@@ -1,11 +1,13 @@
 # Silent Regression Bench
 
-**Silent Regression: Do Coding Agents Preserve System Guarantees as Requirements Evolve?**
+**Silent Regression: Measuring Correctness Retention in Agent-Generated Payment System Upgrades**
 
-The broader research agenda asks how well agents design and evolve systems.
-Paper 1 tests preservation of previously verified guarantees under hidden
-faults. This repository implements the **payment pilot**. Inventory reservations
-and job queues are planned replications. See the [study design](PLAN.md#three-service-families).
+Can coding agents preserve previously verified system guarantees as requirements evolve, even when all visible tests continue to pass?
+
+Paper 1 evaluates a method for detecting silent regressions in payment service
+upgrades. [Payments](PLAN.md#payment-study) are the sole required domain.
+Inventory and job queues are [optional studies](PLAN.md#optional-replication-studies).
+No cross-domain conclusions follow from the payment study alone.
 
 The revised study compares **round-five retention of baseline guarantees**.
 A silent regression requires a visible pass and a previously passing
