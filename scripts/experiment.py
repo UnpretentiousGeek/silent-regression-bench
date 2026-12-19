@@ -42,11 +42,11 @@ class Reply:
 
 
 def estimate(text):
-    return (len(text.encode("utf-8")) + 2) // 3
+    return (len(text.encode("utf-8", errors="surrogatepass")) + 2) // 3
 
 
 def digest(text):
-    return hashlib.sha256(text.encode()).hexdigest()
+    return hashlib.sha256(text.encode("utf-8", errors="surrogatepass")).hexdigest()
 
 
 def prepare(workspace, tasks):
@@ -107,7 +107,6 @@ def grade(agent, arm, number, source, args):
         workspace = Path(tmp)
         context = prepare(workspace, tasks)
         app = workspace / "service/app.py"
-        app.write_text(source, encoding="utf-8")
         for _ in range(1 + args.repairs):
             instruction = "Upgrade the supplied service."
             if arm != "fresh":
@@ -118,7 +117,10 @@ def grade(agent, arm, number, source, args):
             prompt = f"{instruction} Implement all requirements. Return only the complete service/app.py.\n"
             if args.hint:
                 prompt += "Handle retries and duplicates.\n"
-            prompt += f"{context}\n## service/app.py\n{source}\n## Visible test feedback\n{feedback}"
+            # Keep malformed prior source in the trajectory, but escape lone
+            # surrogates for prompt transport. Only write strict UTF-8 after validation.
+            prompt_source = source.encode("utf-8", errors="backslashreplace").decode("utf-8")
+            prompt += f"{context}\n## service/app.py\n{prompt_source}\n## Visible test feedback\n{feedback}"
             remaining = limit - row["input_tokens"] - row["output_tokens"]
             if estimate(prompt) >= remaining:
                 if row["turns"]:

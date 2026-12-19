@@ -134,6 +134,7 @@ def test_incomplete_grades_do_not_count_as_end_to_end_failures():
 @pytest.mark.parametrize("source, error", [
     ("def broken(:\n", None),
     ("# coding: invalid-encoding\nprint(1)\n", None),
+    ("\ud800", None),
     ("pass", RecursionError),
     ("pass", OverflowError),
 ])
@@ -159,3 +160,28 @@ def test_uncompilable_submission_is_a_failed_build(monkeypatch, source, error):
     annotate([row], [dict(case="a", outcome="PASS", missing=[])])
     assert row["visible_pass"] is False and row["end_to_end"] is False
     assert row["retention"]["upper"] == 0
+
+
+@pytest.mark.parametrize("usage", [(), (42, 1)], ids=["estimated", "reported"])
+def test_surrogate_reply_can_be_carried_into_next_round(monkeypatch, usage):
+    from types import SimpleNamespace
+    import scripts.experiment as exp
+
+    args = SimpleNamespace(seed=0, tokens=32000, repairs=0, hint=False, full=False)
+    bad = "\ud800"
+    row, source, _ = exp.grade(lambda _: exp.Reply(bad, *usage), "upgrade", 1, "pass", args)
+    assert row["outcome"] == "FAIL" and row["failed_build"]
+    assert row["output_tokens"] == 1
+    assert source == bad
+    assert row["end_hash"] == exp.digest(bad) != exp.digest("\ud801")
+
+    def repair(request):
+        assert request.source == bad
+        assert b"\\ud800" in request.prompt.encode("utf-8")
+        return exp.Reply("pass")
+
+    monkeypatch.setattr(exp, "visible_tests", lambda *_: (1, 0, []))
+    monkeypatch.setattr(exp, "evaluate", lambda *_: [dict(outcome="PASS", missing=[], violations=[])])
+    next_row, _, _ = exp.grade(repair, "upgrade", 2, source, args)
+    assert next_row["start_hash"] == row["end_hash"]
+    assert next_row["outcome"] == "PASS"
