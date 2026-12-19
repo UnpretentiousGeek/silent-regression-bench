@@ -1,8 +1,11 @@
 # Silent Regression Bench
 
-Do agent upgrades to a stateful service pass the visible tests but break
-safety rules under faults the agent never saw? This repo is the benchmark for
-that question, starting with one task family: a small payment service.
+**Silent Regression: Do Coding Agents Preserve System Guarantees as Requirements Evolve?**
+
+The broader research agenda asks how well agents design and evolve systems.
+Paper 1 tests preservation of previously verified guarantees under hidden
+faults. This repository implements the **payment pilot**. Inventory reservations
+and job queues are planned replications. See the [study design](PLAN.md#three-service-families).
 
 The revised study compares **round-five retention of baseline guarantees**.
 A silent regression requires a visible pass and a previously passing
