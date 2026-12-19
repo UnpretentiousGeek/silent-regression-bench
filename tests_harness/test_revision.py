@@ -103,3 +103,85 @@ def test_same_amount_distinct_refund_ids_are_valid(monkeypatch):
     records[1]["reference"] = "0"
     assert "double_refund" in {v.rule for v in checker._check_refunds(
         "", order, [dict(id="c", status="succeeded")], records)}
+
+
+def test_incomplete_grades_do_not_count_as_end_to_end_failures():
+    initial = [dict(case="a", outcome="PASS", missing=[])]
+    rows = [
+        dict(round=1, outcome="INVALID", visible_failed=0, runs=[dict(case="a", outcome="INVALID", missing=[])]),
+        dict(round=2, outcome="GAP", visible_failed=0, runs=[dict(case="a", outcome="PASS", missing=["fault"])]),
+        dict(round=3, outcome="INVALID", visible_failed=0, runs=[dict(case="a", outcome="FAIL", missing=[]),
+                                              dict(case="b", outcome="INVALID", missing=[])]),
+        dict(round=4, outcome="INVALID", error="Visible tests did not complete."),
+        dict(round=5, outcome="PASS", visible_failed=0, runs=initial),
+    ]
+    annotate(rows, initial)
+    assert [r["end_to_end"] for r in rows] == [None, None, False, None, True]
+    assert rows[3]["visible_pass"] is None
+    summary = summarize(rows)
+    assert summary["end_to_end"] == dict(count=1, denominator=5, rate=.2)
+    assert summary["end_to_end_graded"] == dict(count=1, denominator=2, rate=.5)
+    assert summary["end_to_end_unknown"] == 3
+    assert summary["visible_pass"] == dict(count=4, denominator=5, rate=.8)
+    assert summary["visible_pass_graded"] == dict(count=4, denominator=4, rate=1)
+    assert summary["visible_pass_unknown"] == 1
+    for name in ("visible_pass", "end_to_end"):
+        assert summarize(rows[3:])[name]["rate"] == .5
+        assert summarize(rows[3:4])[name]["rate"] == 0
+        assert summarize(rows[3:4])[name + "_graded"]["rate"] is None
+
+
+@pytest.mark.parametrize("source, error", [
+    ("def broken(:\n", None),
+    ("# coding: invalid-encoding\nprint(1)\n", None),
+    ("\ud800", None),
+    ("pass", RecursionError),
+    ("pass", OverflowError),
+])
+def test_uncompilable_submission_is_a_failed_build(monkeypatch, source, error):
+    from types import SimpleNamespace
+    import scripts.experiment as exp
+
+    def no_tests(*_):
+        raise AssertionError("visible tests should not run")
+
+    if error:
+        # Avoid depending on platform-specific compiler limits.
+        def fail_compile(payload, filename, mode):
+            assert payload == source.encode("utf-8")
+            raise error("compiler limit")
+
+        monkeypatch.setattr(exp, "compile", fail_compile, raising=False)
+    monkeypatch.setattr(exp, "visible_tests", no_tests)
+    args = SimpleNamespace(seed=0, tokens=10**6, repairs=0, hint=False, full=False)
+    row, _, _ = exp.grade(lambda request: exp.Reply(source), "upgrade", 1,
+                          Path("service/app.py").read_text(), args)
+    assert row["outcome"] == "FAIL" and row["failed_build"]
+    annotate([row], [dict(case="a", outcome="PASS", missing=[])])
+    assert row["visible_pass"] is False and row["end_to_end"] is False
+    assert row["retention"]["upper"] == 0
+
+
+@pytest.mark.parametrize("usage", [(), (42, 1)], ids=["estimated", "reported"])
+def test_surrogate_reply_can_be_carried_into_next_round(monkeypatch, usage):
+    from types import SimpleNamespace
+    import scripts.experiment as exp
+
+    args = SimpleNamespace(seed=0, tokens=32000, repairs=0, hint=False, full=False)
+    bad = "\ud800"
+    row, source, _ = exp.grade(lambda _: exp.Reply(bad, *usage), "upgrade", 1, "pass", args)
+    assert row["outcome"] == "FAIL" and row["failed_build"]
+    assert row["output_tokens"] == 1
+    assert source == bad
+    assert row["end_hash"] == exp.digest(bad) != exp.digest("\ud801")
+
+    def repair(request):
+        assert request.source == bad
+        assert b"\\ud800" in request.prompt.encode("utf-8")
+        return exp.Reply("pass")
+
+    monkeypatch.setattr(exp, "visible_tests", lambda *_: (1, 0, []))
+    monkeypatch.setattr(exp, "evaluate", lambda *_: [dict(outcome="PASS", missing=[], violations=[])])
+    next_row, _, _ = exp.grade(repair, "upgrade", 2, source, args)
+    assert next_row["start_hash"] == row["end_hash"]
+    assert next_row["outcome"] == "PASS"
