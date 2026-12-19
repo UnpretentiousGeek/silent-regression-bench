@@ -5,9 +5,9 @@ safety rules under faults the agent never saw? This repo is the benchmark for
 that question, starting with one task family: a small payment service.
 
 The revised study compares **round-five retention of baseline guarantees**.
-The prototype counts visible passes with hidden failures over all valid
-submissions. This legacy statistic cannot establish a loss of previously
-verified behavior. See [the revised analysis](PLAN.md#analysis).
+A silent regression requires a visible pass and a previously passing
+obligation that now fails under the same workload. A first failure on a new
+feature contributes only to the hidden failure rate. See [the revised analysis](PLAN.md#analysis).
 
 The cost script prices an initial three-task pilot with and without the hint
 and the selected comparison. Defaults are five seeds per model and $1,000 total.
@@ -16,12 +16,46 @@ Override assumptions with `--credits`, `--seeds`, `--sponsors`, `--multiplier`
 and repeated `--model NAME INPUT_USD_PER_MILLION OUTPUT_USD_PER_MILLION`.
 Check the estimates against actual billed usage before scaling up.
 
-## Evaluation protocol v1
+## Five-round experiment
+
+Run offline checks from the repo root with Python 3.10+ and pytest installed.
+
+```bash
+python -m pytest tests_visible tests_harness -q
+python -m scripts.calibrate
+python scripts/validate_week1.py --targeted --jobs 5
+python -m harness.run tasks/partial_refunds/reference --task partial_refunds
+python scripts/experiment.py reference --jobs 3 --json /tmp/reference.json
+python scripts/cost.py /tmp/reference.json
+```
+
+The experiment uses scripted fixtures only. Incremental and guided arms
+inherit their last submission, including visible failures. Each fresh rebuild
+starts with the original working service. Each round starts without earlier
+feedback. Repairs see only the current round's visible results. All three
+arms receive the same cumulative requirements. Odd seeds swap batching and
+cache order. Each incremental round gets B tokens and rebuild r gets r × B,
+for 25B per complete set. The guided checklist is independent of the optional
+exploratory `--hint`. A `--final-only` fresh control has no adjacent comparison.
+
+Default smoke runs repeat the fault-free baseline and each feature's probe
+through every later round. Use `--full` for all 34 fixed charge scenarios,
+42 refund schedules and applicable feature probes. Report baseline retention
+separately for each round with lower and upper bounds on gaps. A failed build
+retains zero guarantees. The JSON includes raw counts and denominators for
+visible pass, hidden failure, silent regression and end-to-end success.
+A null rate means no eligible submissions. Compare only like protocols and
+suite sizes. Raw reports contain hidden data and belong outside agent workspaces.
+
+## Evaluation protocol v2
 
 Use 12 orders per run, 14 named charge scenarios, and generated seeds 0 through
 19. Partial refunds add eight named scenarios. The settle deadline is 10 seconds.
 The protocol test pins the generated orders and fault schedules for both tasks.
-Changing those inputs requires a new protocol version before comparing results.
+Revision 2 separates charge faults in seeds 1 and 13 and corrects unreachable
+refund triggers in seeds 4 and 19.
+Use `suite_plan(task="partial_refunds", revision=1)` for historical inputs.
+See [the protocol notes](PLAN.md#development-boundary-and-grading-revision-2).
 
 Use `--scenario NAME` for a named run and `--only-seed N` for a generated
 schedule. Keep the same task and order count. A named run's printed seed
@@ -30,7 +64,10 @@ responses, fault trace, restart count and violations. Keep these reports
 outside the agent workspace.
 
 The checker exits 0 for PASS, 1 for FAIL (safety or liveness), and 2 for
-INVALID (startup or harness error). Exclude invalid evaluations from regression
+INVALID (startup, harness error or unstable replay) or missing triggers.
+Each expected trigger is counted. An otherwise clean partial schedule is
+GAP. A violation with missing triggers remains visible in the raw report,
+but the case cannot establish a paired regression. Exclude invalid evaluations from regression
 rates and rerun them after diagnosis. A visible pytest setup or collection
 error invalidates validation. Use `--jobs N` with the validation script to
 run N versions concurrently on a machine with enough CPU.
@@ -70,17 +107,23 @@ These fixtures test grading and do not estimate model performance.
    - safety: double charge, lost payment, phantom payment, wrong amount,
      wrong balance (lost and phantom payments look at every reply the client
      got, not just the last one)
-   - liveness: a charge still pending after the settle period
+   - refund identity and amount by public refund ID and provider reference
+   - liveness of funded operations, including rejection, lost requests and
+     pending charges or refunds after the recovery deadline
    - service errors (the service's API failed) and harness errors (a bug in
      the harness) separately, so neither inflates the safety numbers
 
 ### What replays exactly
 
-The fault points replay exactly: the workload is sequential, and the two
+The fault schedule is deterministic: the workload is sequential, and the two
 overlapping-request faults make their second request synchronously from
 inside the first one. A service that does background work (a reconciler, a
 job queue) adds timing the harness doesn't control, so its runs can differ.
-Use `--repeat N` to see how often a failing run reproduces.
+Each failure runs twice more with fresh service directories, databases and
+providers. The build hash, ordered trigger list and set of violated rules
+must match. Use `--repeat N` for extra diagnostic attempts. The runner
+copies only the submitted `app.py`. This is state isolation, not a security
+sandbox.
 
 `restart` kills the process, not the machine: it doesn't test data surviving
 a power loss.

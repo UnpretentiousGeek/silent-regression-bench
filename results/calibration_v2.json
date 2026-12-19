@@ -1,0 +1,18 @@
+{
+  "deadline": 10.0,
+  "controls": [
+    {
+      "control": "correct_v2",
+      "runs": 34,
+      "maximum": 1.349852718999955,
+      "incomplete": []
+    },
+    {
+      "control": "correct_v3",
+      "runs": 34,
+      "maximum": 1.369425471999989,
+      "incomplete": []
+    }
+  ],
+  "accepted": true
+}

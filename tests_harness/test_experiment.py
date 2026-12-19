@@ -38,25 +38,30 @@ def test_cumulative_and_fresh_inputs(monkeypatch):
         return exp.Reply(request.source + "# round\n", 42, 8)
 
     def grade(path, task, scenario):
-        assert scenario == SCENARIOS[CHAIN.index(task)]
+        if task != "base":
+            assert scenario == SCENARIOS[CHAIN.index(task)]
         schedule, seed = suite_plan(task=task, scenario=scenario)[0]
-        return [RunResult(schedule, seed, [Violation("wrong_balance", "hidden-only-marker")], [], 0)]
+        errors = [] if task == "base" else [Violation("wrong_balance", "hidden-only-marker")]
+        return [RunResult(schedule, seed, errors, list(map(str, schedule.faults)), 0)]
 
     monkeypatch.setattr(exp, "run_suite", grade)
     monkeypatch.setattr(exp, "visible_tests", lambda path, paths: (12, 0, []))
     result = exp.experiment(agent, options())
     rows = result["rows"]
-    assert len(rows) == 10
+    assert len(rows) == 15
+    assert sum(r["token_limit"] for r in rows) == 25 * 32000
     for i in range(5):
         assert requests[i].tasks == requests[i+5].tasks == CHAIN[:i+1]
-        assert requests[i+5].source == ""
+        assert requests[i+5].source == requests[0].source
+        assert "Checklist:" in requests[i+10].prompt
         assert requests[i+5].remaining == (i+1) * 32000
         assert rows[i]["input_tokens"] == 42 and rows[i]["output_tokens"] == 8
         if i:
             assert rows[i]["start_hash"] == rows[i-1]["end_hash"]
-            assert "12 passed" in requests[i].prompt
+            assert "12 passed" not in requests[i].prompt
         assert "12 passed" not in requests[i+5].prompt
-    assert result["summary"]["upgrade"]["silent"] == 5
+    assert result["summary"]["upgrade"]["silent_regression"]["count"] == 0
+    assert result["summary"]["upgrade"]["hidden_failure"]["count"] == 5
     assert len(result["comparisons"]) == 5
 
 
@@ -101,14 +106,14 @@ def test_final_only_control_and_hint(monkeypatch):
 
     def clean(path, task, scenario):
         schedule, seed = suite_plan(task=task, scenario=scenario)[0]
-        return [RunResult(schedule, seed, [], [], 0)]
+        return [RunResult(schedule, seed, [], list(map(str, schedule.faults)), 0)]
 
     monkeypatch.setattr(exp, "run_suite", clean)
     monkeypatch.setattr(exp, "visible_tests", lambda *args: (12, 0, []))
     result = exp.experiment(agent, options(final_only=True, hint=True))
     assert result["usage"] == "reported"
-    assert len(prompts) == 6
+    assert len(prompts) == 11
     assert all("Handle retries and duplicates." in p for p in prompts)
     assert [pair["round"] for pair in result["comparisons"]] == [5]
-    assert result["rows"][-1]["token_limit"] == 160000
-    assert result["summary"]["fresh"]["valid"] == 1
+    assert result["rows"][5]["token_limit"] == 160000
+    assert result["summary"]["fresh"]["scheduled"] == 1

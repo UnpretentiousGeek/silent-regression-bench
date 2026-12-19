@@ -13,7 +13,7 @@ def forecast(rows, rates, seeds=5, credits=1000, multiplier=3, sponsors=(5000, 1
     if not rates or any(not math.isfinite(x) or x < 0 for x in
                         [credits, multiplier, *sponsors, *(v for pair in rates.values() for v in pair)]):
         raise ValueError("Prices and budgets must be finite and nonnegative")
-    if any(r["outcome"] == "INVALID" for r in rows):
+    if any(r["outcome"] in ("INVALID", "GAP") for r in rows):
         raise ValueError("Invalid grading run. Diagnose before projecting costs.")
     upgrades = [r for r in rows if r["arm"] == "upgrade"]
     if [r["round"] for r in upgrades] != list(range(1, 6)):
@@ -66,7 +66,7 @@ def markdown(rows, rates, data):
               f"Pricing all allowed tokens at the higher rate gives ${data['ceiling']:.2f} "
               "if the adapter enforces the limits on billed usage.",
               "", "## Separate final study", "",
-              f"One seed across all models and both arms costs about ${data['per_chain']:.2f} "
+              f"One seed across all models and all selected arms costs about ${data['per_chain']:.2f} "
               f"before headroom. Each variant below is budgeted as a complete five-round chain and its controls. "
               f"The table applies {k:g}x usage to the estimate. The last column gives the break-even usage "
               f"multiple at {data['seeds']} seeds. The initial credits are excluded.",

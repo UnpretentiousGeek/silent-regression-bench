@@ -41,6 +41,7 @@ class FaultProxy:
                        "refund_commit": 0, "webhook": 0}
         self.fired: list[str] = []
         self.trace: list[str] = []
+        self.events = []
         # Set when the service would not restart from inside a provider
         # thread (a hook that delivers a webhook early), where raising would
         # only reach the provider's error handler.
@@ -55,6 +56,7 @@ class FaultProxy:
     def _count(self, event: str) -> int:
         with self._lock:
             self.counts[event] += 1
+            self.events.append(dict(tick=len(self.events) + 1, event=event, index=self.counts[event]))
             return self.counts[event]
 
     # ---- service -> provider -------------------------------------------
@@ -84,9 +86,10 @@ class FaultProxy:
         order, ref = self._order_for(ctx)
         for f in faults:
             if f.kind == "concurrent_submit":
-                self._fire(f, f"ref={ref}")
-                if order is None:
+                if order is None or (op == "refund" and
+                                     (order.inflight_refund is None or not order.charge_id)):
                     continue
+                self._fire(f, f"ref={ref}")
                 if op == "charge":
                     status, body = post_charge(self.service.url, order, timeout=10)
                     order.responses.append((status, body))
@@ -127,10 +130,10 @@ class FaultProxy:
                 self.service.kill()
                 action = "drop"
             elif f.kind == "webhook_before_response":
-                self._fire(f, f"{op}={obj_id}")
-                early_webhook = True
+                early_webhook = f
         if early_webhook and obj_id not in self._slow_objects:
             for event in self.provider.take_events_for(obj_id):
+                self._fire(early_webhook, f"{op}={obj_id}")
                 self._count("webhook")
                 with self._lock:
                     self._events_seen += 1
