@@ -1,14 +1,18 @@
-# Silent Regression Benchmark
+# Silent Regression: Do Coding Agents Preserve System Guarantees as Requirements Evolve?
 
-Working plan based on Sanchit Tomar’s 17 December 2026 revision.
-See [implementation status](PROGRESS.md).
+Paper 1 · 18 December 2026 · [Implementation status](PROGRESS.md)
 
 ## Research question
 
-Can a fixed coding agent add features while preserving verified payment guarantees?
-The primary comparison is **round-five retention of baseline guarantees** between
-incremental upgrades and independent rebuilds. Measure the effect of explicit
-guidance in a third arm. Keep the agent and its tools fixed throughout paper one.
+The broader agenda asks how well agents design and evolve reliable systems.
+Paper 1 tests one ability. Can an agent add features to a working stateful
+service while preserving guarantees it previously met?
+
+**Hypothesis.** Some upgrades pass all visible tests while losing previously
+verified guarantees. Estimate how frequently this happens in each family.
+The primary contrast is round-five baseline retention, incremental minus
+fresh, with no assumed direction. Compare guided minus incremental separately.
+Keep the agent and tools fixed within each matched set.
 
 Compare adjacent versions on unchanged obligations under comparable conditions.
 Use the validated baseline before round one. If a previously safe lost-response
@@ -17,7 +21,29 @@ A duplicate refund when refunds first appear is a new-feature failure. A double
 charge in both versions is persistent. Track recoveries separately. For fresh
 builds, adjacent comparisons measure variation between independent attempts.
 
+## Three service families
+
+Start with payments. Before tuning each extension, reserve unseen feature
+variants and fault schedules. Validate correct controls and broken variants,
+including progress failures, before running agents. Freeze deadlines and
+require replayable failures. Use the same five-round design independently
+in each family. The extension sequences below are proposals.
+
+| Family | Five upgrades | Hidden checks |
+|---|---|---|
+| Payments (existing pilot) | Partial refunds, async settlement, cached balances, webhook batching, retry changes | Lose a reply after commit, retry and reconcile effects against provider records |
+| Inventory (planned) | Expiry, cancellations, bulk holds, waitlists, retry changes | Race clients for the last unit and replay a cancellation. Check active holds plus sales never exceed supply, releases happen once and eligible holds complete |
+| Job queue (planned) | Delayed delivery, leases, retries, batching, dead letters | Crash after a durable side effect but before acknowledgement. Permit repeat delivery. Use an idempotent sink to check one logical effect and timely completion of valid jobs |
+
+Publish results separately by family and model. Claim recurrence across all
+three only with confirmed events in each on independent held-out runs.
+Report null findings and uncertainty in every family. A payment-only pilot
+supports payment-only claims. Defer greenfield design, architectural
+trade-offs, scaling and agent self-modification to separate studies.
+
 ## Observable contract and replay
+
+The following contract is specific to the payment pilot.
 
 - A durable provider commit establishes a charge even when its reply disappears.
   Enforce one charge per logical operation and track refunds by operation ID.
@@ -41,7 +67,7 @@ Replay traces from clean state and investigate inconsistent outcomes.
 
 Pair model version, starting service, order, visible tests and hidden workload
 seeds across arms. Vary feature order across trajectories where dependencies allow.
-Use partial refunds, async settlement, cached balances, webhook batching and retry
+For payments, use partial refunds, async settlement, cached balances, webhook batching and retry
 changes. Begin every round with a clean conversation and cumulative requirements.
 
 | Arm | Inputs at round r | Token allowance |
@@ -80,6 +106,9 @@ duplicated money, incorrect recovered balances and missed deadlines. Report
 allowed transient staleness as a diagnostic.
 
 ## Four-week execution
+
+This schedule covers the payment pilot. Budget and validate inventory and queue
+replications separately before drawing cross-family conclusions.
 
 Reserve feature variants and fault combinations for replication before tuning.
 Allow one documented repair per failed validation step. Pause dependent claims
@@ -121,14 +150,11 @@ criteria qualifies. Seek repeat adoption before claiming product-market fit.
 | Demand only | Validate the buyer’s specific failure case |
 | Neither | Document the negative finding and stop or redirect |
 
-Before claiming novelty, verify the sources on page 7 of the revision, including
+Before claiming novelty, verify the sources from the December 17 plan, including
 “Silent Regressions: The Verification Gap in Coding Agents,” Weco’s SpecBench,
 “Update from Hell” and SRE-Marathon. Record which combine hidden faults,
 agent-built services and repeated upgrades.
 
-After replication, consider 30–40 variants including delayed reconciliation,
-inventory reservations and job queues. Study self-modification with matched
-compute separately from partitions, freshness, durable writes and scaling.
 Package reset, step and grade calls with cost and reward audits when a training
 team commits. Explore hosting after three incident reports and one paid pilot.
 
