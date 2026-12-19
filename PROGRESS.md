@@ -1,5 +1,13 @@
 # Project progress
 
+## Paper 1 scope · 18 December 2026
+
+The evidence below covers the payment harness and scripted controls only.
+Inventory reservations and job queues are planned. For each, reserve unseen
+cases, define five cumulative upgrades, validate the checker on correct and
+broken versions, then replicate the [matched experiment](PLAN.md#matched-experiment).
+Report each family separately. See [scope and claim limits](PLAN.md#three-service-families).
+
 ## Grading revision 2
 
 - [Two calibration controls](results/calibration_v2.json) passed all 34 charge
