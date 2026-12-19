@@ -2,11 +2,11 @@
 
 ## Paper 1 scope · 18 December 2026
 
-The evidence below covers the payment harness and scripted controls only.
-Inventory reservations and job queues are planned. For each, reserve unseen
-cases, define five cumulative upgrades, validate the checker on correct and
-broken versions, then replicate the [matched experiment](PLAN.md#matched-experiment).
-Report each family separately. See [scope and claim limits](PLAN.md#three-service-families).
+Only the [payment study](PLAN.md#payment-study) is required. The evidence below
+comes from harness validation and scripted controls. Complete v2 replay, freeze
+the analysis plan, validate the live adapter and run the approved payment pilot
+before allocating engineering resources to [optional replication studies](PLAN.md#optional-replication-studies).
+Record feasibility criteria before viewing outcomes. Report null results.
 
 ## Grading revision 2
 

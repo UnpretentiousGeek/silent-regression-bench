@@ -1,15 +1,17 @@
-# Silent Regression: Do Coding Agents Preserve System Guarantees as Requirements Evolve?
+# Silent Regression: Measuring Correctness Retention in Agent-Generated Payment System Upgrades
 
 Paper 1 · 18 December 2026 · [Implementation status](PROGRESS.md)
 
 ## Research question
 
-The broader agenda asks how well agents design and evolve reliable systems.
-Paper 1 tests one ability. Can an agent add features to a working stateful
-service while preserving guarantees it previously met?
+Can coding agents preserve previously verified system guarantees as requirements evolve, even when all visible tests continue to pass?
+
+The contribution is a method for detecting and measuring silent regressions.
+Payments are the sole required experimental domain. State claims only for
+the tested payment implementations, models, upgrade sequences and faults.
 
 **Hypothesis.** Some upgrades pass all visible tests while losing previously
-verified guarantees. Estimate how frequently this happens in each family.
+verified guarantees. Estimate the frequency among eligible payment upgrades.
 The primary contrast is round-five baseline retention, incremental minus
 fresh, with no assumed direction. Compare guided minus incremental separately.
 Keep the agent and tools fixed within each matched set.
@@ -21,29 +23,23 @@ A duplicate refund when refunds first appear is a new-feature failure. A double
 charge in both versions is persistent. Track recoveries separately. For fresh
 builds, adjacent comparisons measure variation between independent attempts.
 
-## Three service families
+## Payment study
 
-Start with payments. Before tuning each extension, reserve unseen feature
-variants and fault schedules. Validate correct controls and broken variants,
-including progress failures, before running agents. Freeze deadlines and
-require replayable failures. Use the same five-round design independently
-in each family. The extension sequences below are proposals.
+Use protocol v2 for the five cumulative upgrades below. Run the payment pilot
+first. Target multiple independently written starting services and coding-agent
+models, several valid feature orders and independent trajectories. Pair arms
+within each starting service, model, order and seed. Validate each baseline
+against the same public contract. Checker calibration controls alone do not
+constitute independent agent experiments. Disclose any coverage shortfalls.
 
-| Family | Five upgrades | Hidden checks |
-|---|---|---|
-| Payments (existing pilot) | Partial refunds, async settlement, cached balances, webhook batching, retry changes | Lose a reply after commit, retry and reconcile effects against provider records |
-| Inventory (planned) | Expiry, cancellations, bulk holds, waitlists, retry changes | Race clients for the last unit and replay a cancellation. Check active holds plus sales never exceed supply, releases happen once and eligible holds complete |
-| Job queue (planned) | Delayed delivery, leases, retries, batching, dead letters | Crash after a durable side effect but before acknowledgement. Permit repeat delivery. Use an idempotent sink to check one logical effect and timely completion of valid jobs |
-
-Publish results separately by family and model. Claim recurrence across all
-three only with confirmed events in each on independent held-out runs.
-Report null findings and uncertainty in every family. A payment-only pilot
-supports payment-only claims. Defer greenfield design, architectural
-trade-offs, scaling and agent self-modification to separate studies.
+Before examining contrasts, record the precision target, smallest meaningful
+difference, exclusions, trajectory count rule and held-out split. Report
+uncertainty by implementation and model. For representative failures, trace
+the first failing edit and replay a minimal reversal under identical conditions.
+Label unresolved mechanisms as hypotheses. Preserve null and negative results.
+Within-domain robustness cannot establish transfer to other systems.
 
 ## Observable contract and replay
-
-The following contract is specific to the payment pilot.
 
 - A durable provider commit establishes a charge even when its reply disappears.
   Enforce one charge per logical operation and track refunds by operation ID.
@@ -107,8 +103,7 @@ allowed transient staleness as a diagnostic.
 
 ## Four-week execution
 
-This schedule covers the payment pilot. Budget and validate inventory and queue
-replications separately before drawing cross-family conclusions.
+This schedule covers payment validation, exploration and held-out payment replication.
 
 Reserve feature variants and fault combinations for replication before tuning.
 Allow one documented repair per failed validation step. Pause dependent claims
@@ -130,6 +125,25 @@ if validation still fails.
    pilot variability and target precision. Run held-out tasks with new seeds.
    If underfunded, label results exploratory and report uncertainty. Report null
    findings and assess the checker’s added detection value independently.
+
+## Optional replication studies
+
+Neither study is required for Paper 1 or its publication. Before viewing
+payment outcomes, record each candidate’s approved funding, the sample size
+needed for the prespecified precision, implementation readiness and any
+publication requirements. After the payment pilot, proceed only if funding
+covers that design and a baseline, checker and isolated runner are ready.
+Document any venue requirement and the decision for each candidate, including
+deferrals. Never select by effect direction, size or significance. Report
+negative and inconclusive results. Reserve unseen variants before tuning.
+
+- **Inventory reservations.** Race clients for the last unit, replay a
+  cancellation and check stock conservation, one release and timely progress.
+- **Job queues.** Crash after a durable effect but before acknowledgement.
+  Permit redelivery and check one logical effect plus timely completion.
+
+Use the same matched design where feasible and report each domain separately.
+Architectural judgment, scalability and agent self-modification remain later papers.
 
 ## Buyer discovery and next steps
 
