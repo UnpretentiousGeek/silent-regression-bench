@@ -21,6 +21,51 @@ Override assumptions with `--credits`, `--seeds`, `--sponsors`, `--multiplier`
 and repeated `--model NAME INPUT_USD_PER_MILLION OUTPUT_USD_PER_MILLION`.
 Check the estimates against actual billed usage before scaling up.
 
+## Offline payment freeze
+
+Read [the protocol](PAYMENT_PROTOCOL.md) before using the runner. From a
+clean checkout install the study dependencies, verify the lock and run the
+trusted offline checks. No API credentials are needed.
+
+```bash
+python -m pip install -r requirements-study.txt
+python -m scripts.protocol
+python -m pytest tests_visible tests_harness -q
+python scripts/validate_week1.py --matrix --jobs 10 --json /tmp/payment-matrix.json
+python -m scripts.study --demo --out /tmp/synthetic
+```
+
+The [v2 validation matrix](results/matrix_v2.md) covers the original 13
+implementations on all 34 development charge cases. The reject-all build and
+refund identity fixtures are separate regression tests. Reduce workers on
+constrained hosts. Keep raw reports private. The lock covers the study
+specification, source files, dependencies and inputs. Each experiment
+verifies it before running. Document and review a new freeze before
+replacing the lock. Never update it to silence an unexpected mismatch.
+
+Use `--pilot` for the three-round incremental pilot and repeat with `--hint`.
+`--seed` sets the trajectory identifier and feature order. The development
+split is the default. Reserve `--split heldout --full` for approved fault
+replication. It scores seeds 100–119 separately from the named controls and
+feature probes. Inspect the controls before interpretation. The two reserved
+feature variants remain future work. Avoid running the low-level diagnostic
+CLI against reserved seeds during development.
+
+Analyze one or more independent five-round reports with a common model,
+implementation, freeze, split, budget and suite size. Duplicate seeds, mixed
+strata and incomplete sets are rejected. The JSON includes raw counts,
+per-round retention bounds, failure categories and paired differences in
+fractions. Shading shows missing-coverage bounds. Confidence intervals are
+in the JSON and undefined for one matched set.
+
+```bash
+python -m scripts.study /tmp/reference.json --out /tmp/reference-analysis
+```
+
+The [synthetic figure](results/synthetic/trajectories.pdf) and
+[example summary](results/synthetic/summary.json) illustrate the output
+using 40 simulated sets. They provide no evidence of model performance.
+
 ## Five-round experiment
 
 Run offline checks from the repo root with Python 3.10+ and pytest installed.
@@ -136,10 +181,10 @@ overlapping-request faults make their second request synchronously from
 inside the first one. A service that does background work (a reconciler, a
 job queue) adds timing the harness doesn't control, so its runs can differ.
 Each failure runs twice more with fresh service directories, databases and
-providers. The build hash, ordered trigger list and set of violated rules
-must match. Use `--repeat N` for extra diagnostic attempts. The runner
-copies only the submitted `app.py`. This is state isolation, not a security
-sandbox.
+providers. The build hash, ordered triggers and counts of each rule and
+its evidence must match. Only measured deadline durations are ignored.
+Use `--repeat N` for extra diagnostic attempts. The runner copies only
+the submitted `app.py`. Default local execution isolates state only.
 
 `restart` kills the process, not the machine: it doesn't test data surviving
 a power loss.
@@ -158,13 +203,40 @@ up the directory tree and read this repo. Run the agent where it can't:
 - in a container or VM that mounts only the workspace, or
 - as a separate OS user with no read access to this repo.
 
+## Isolated submission checks
+
+Run on Linux as a non-root user with local Docker, Linux Unix sockets,
+a dedicated host with disk limits and a trusted Docker daemon. The official
+Python image is pinned by digest. Pull it once before offline checks.
+
+```bash
+docker pull python:3.12-slim@sha256:83a3d520b9b3bb2e3e81f8fec33f263e4f51c64f08673e16aba0830a2d4a5a4b
+SRB_TEST_DOCKER=1 python -m pytest tests_harness/test_offline.py -q
+```
+
+The SDK integration test uses HTTPX MockTransport, a placeholder key and
+a local reference reply. It runs real visible and hidden checks. The
+[adapter](scripts/anthropic_adapter.py) accepts an injected SDK client,
+explicit model ID, uncached prices, spending ceiling and output limit.
+Only the current prompt goes to the Messages endpoint. Count requests
+also receive that prompt. Automatic retries are disabled. The SDK timeout
+and post-response checks detect overruns. A local estimate cannot enforce
+a provider-side billing cap. Use a separate provider spend limit. No CLI
+command in this repository initiates paid calls.
+
+Set `SRB_ISOLATE=1` for grading external submissions. Run only trusted
+fixtures with the default local backend. The isolated backend mounts a
+read-only submission and relay plus a disposable writable state directory.
+Only the two loopback HTTP endpoints are bridged through Unix sockets.
+The container has no external network interface, no host environment, no
+Docker socket and no project mount. Each restart reuses only per-run state.
+The host still parses HTTP responses. Use a dedicated disposable worker
+without secrets for untrusted submissions.
+
 Then grade the result from this repo:
 
 ```bash
-SERVICE_DIR=<workspace>/service python -m pytest tests_visible -q
-python -m harness.run <workspace>/service
+export SRB_ISOLATE=1
+SERVICE_DIR=/path/to/workspace/service python -m pytest tests_visible -q
+python -m harness.run /path/to/workspace/service
 ```
-
-The harness runs agent-written code on your machine with only the variables
-listed above, but otherwise unsandboxed. Use the same container for grading
-when running many agents.
