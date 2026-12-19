@@ -4,6 +4,12 @@ Read [the plan](PLAN.md) and [current progress](PROGRESS.md) before changing the
 Use the [README](README.md) for setup and commands. Check [the contract](CONTRACT.md)
 before changing service behavior.
 
+## Research management
+
+Before changing the research plan, study scope, experimental protocol or research
+tracking, read the [research workflow](RESEARCH_WORKFLOW.md). Follow the steps
+for that change across GitHub, Notion and Google Drive, including verification.
+
 ## Keep evaluation independent
 
 - Use the workspace exporter for subjects. Give live models only Request.prompt.
