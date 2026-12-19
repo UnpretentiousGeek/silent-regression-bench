@@ -118,20 +118,42 @@ def test_incomplete_grades_do_not_count_as_end_to_end_failures():
     annotate(rows, initial)
     assert [r["end_to_end"] for r in rows] == [None, None, False, None, True]
     assert rows[3]["visible_pass"] is None
-    assert summarize(rows)["end_to_end"] == dict(count=1, denominator=2, rate=.5)
-    assert summarize(rows)["visible_pass"]["denominator"] == 4
+    summary = summarize(rows)
+    assert summary["end_to_end"] == dict(count=1, denominator=5, rate=.2)
+    assert summary["end_to_end_graded"] == dict(count=1, denominator=2, rate=.5)
+    assert summary["end_to_end_unknown"] == 3
+    assert summary["visible_pass"] == dict(count=4, denominator=5, rate=.8)
+    assert summary["visible_pass_graded"] == dict(count=4, denominator=4, rate=1)
+    assert summary["visible_pass_unknown"] == 1
+    for name in ("visible_pass", "end_to_end"):
+        assert summarize(rows[3:])[name]["rate"] == .5
+        assert summarize(rows[3:4])[name]["rate"] == 0
+        assert summarize(rows[3:4])[name + "_graded"]["rate"] is None
 
 
-def test_uncompilable_submission_is_a_failed_build(monkeypatch):
+@pytest.mark.parametrize("source, error", [
+    ("def broken(:\n", None),
+    ("# coding: invalid-encoding\nprint(1)\n", None),
+    ("pass", RecursionError),
+    ("pass", OverflowError),
+])
+def test_uncompilable_submission_is_a_failed_build(monkeypatch, source, error):
     from types import SimpleNamespace
     import scripts.experiment as exp
 
     def no_tests(*_):
         raise AssertionError("visible tests should not run")
 
+    if error:
+        # Avoid depending on platform-specific compiler limits.
+        def fail_compile(payload, filename, mode):
+            assert payload == source.encode("utf-8")
+            raise error("compiler limit")
+
+        monkeypatch.setattr(exp, "compile", fail_compile, raising=False)
     monkeypatch.setattr(exp, "visible_tests", no_tests)
     args = SimpleNamespace(seed=0, tokens=10**6, repairs=0, hint=False, full=False)
-    row, _, _ = exp.grade(lambda request: exp.Reply("def broken(:\n"), "upgrade", 1,
+    row, _, _ = exp.grade(lambda request: exp.Reply(source), "upgrade", 1,
                           Path("service/app.py").read_text(), args)
     assert row["outcome"] == "FAIL" and row["failed_build"]
     annotate([row], [dict(case="a", outcome="PASS", missing=[])])

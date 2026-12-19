@@ -150,11 +150,12 @@ def grade(agent, arm, number, source, args):
             # A submission that does not compile is the agent's failure, not
             # an invalid grade.
             try:
-                compile(source, "app.py", "exec")
-            except (SyntaxError, ValueError) as exc:
+                payload = source.encode("utf-8")
+                compile(payload, "app.py", "exec")
+            except (SyntaxError, ValueError, RecursionError, OverflowError) as exc:
                 row.update(failed_build=True, error=f"Submission does not compile: {exc}", outcome="FAIL")
                 return row, source, ""
-            app.write_text(source, encoding="utf-8")
+            app.write_bytes(payload)
             shutil.rmtree(app.parent / "__pycache__", ignore_errors=True)
             try:
                 passed, failed, names = visible_tests(app.parent, (str(workspace / "tests_visible"),))

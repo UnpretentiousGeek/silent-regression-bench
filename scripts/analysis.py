@@ -55,12 +55,24 @@ def annotate(rows, initial):
         last_round, previous = row["round"], current
 
 
+def _rate(count, denominator):
+    return dict(count=count, denominator=denominator,
+                rate=count / denominator if denominator else None)
+
+
 def summarize(rows):
     summary = {}
     for name in ("visible_pass", "hidden_failure", "silent_regression", "end_to_end"):
         values = [r[name] for r in rows if r[name] is not None]
-        summary[name] = dict(count=sum(values), denominator=len(values),
-                             rate=sum(values) / len(values) if values else None)
+        count = sum(values)
+        if name in ("visible_pass", "end_to_end"):
+            # Preserve unknown outcomes while measuring demonstrated success
+            # over all scheduled submissions, as specified in PLAN.md.
+            summary[name] = _rate(count, len(rows))
+            summary[name + "_graded"] = _rate(count, len(values))
+            summary[name + "_unknown"] = len(rows) - len(values)
+        else:
+            summary[name] = _rate(count, len(values))
     runs = [run for row in rows for run in row.get("runs", [])]
     summary.update(scheduled=len(rows), invalid=sum(r["outcome"] == "INVALID" for r in rows),
                    missing_triggers=sum(len(r["missing"]) for r in runs),
