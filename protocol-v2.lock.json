@@ -1,6 +1,6 @@
 {
   "revision": 2,
-  "identity": "12fa299526345bc548e6e75dde7bffc9e632fa264a74f8a8c7e64c4ae72e0509",
+  "identity": "e2fc26dc4909b08884e5d168c20457c0ec479c4ae61d67b2fab5bc8bea5b6834",
   "files": {
     "CONTRACT.md": "79d71385e6e2a663c95f5f1c019b83f62c8cbb3dddb8e17893a05b027a5188d3",
     "PAYMENT_PROTOCOL.md": "69926a50c2daa616039947577fe0ab73c7b0bbf0c6665ed4ca3bd35a90067c38",
@@ -25,7 +25,7 @@
     "scripts/fixtures.py": "9c9cbc0bc200d64ef724c64f25071959a01a85489db60dc9058331c6d7795dbc",
     "scripts/make_agent_workspace.py": "a44716b6fe3bc38d08ac99bc3e684cb10a87a7cfe86b4550e39a1d5a2df5b054",
     "scripts/mock_agent.py": "32d077abba15bb2b91e2dbb43afde4e42bf1aa17e67d96f334eacef96338ecec",
-    "scripts/protocol.py": "7bed97560160e7869c8f5a02a0ebf34c14a7fd0b8f3dc9c0ca78082ba1dc8cce",
+    "scripts/protocol.py": "cb9ea857b559bf42ff7167ca18015527492463f5523805e1e6c1772764cd5f26",
     "scripts/study.py": "a298b706aead89d3179aacc3ce2d698973d1a50e080b9a0c408f0c68095879da",
     "scripts/validate_week1.py": "e73e4fefe73313bacb2e91b18c62d1afe5ac8a82c917540f948aa76f570e2d38",
     "service/app.py": "345c5947c94320f6f8b6793f3636e1745c583d3bdea32e56b7148a33a7a600ca",

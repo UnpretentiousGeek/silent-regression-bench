@@ -139,6 +139,22 @@ assert os.statvfs('/').f_flag & os.ST_RDONLY
     assert len(calls) == 2 and row["usage"] == "reported"
 
 
+def test_protocol_checkout_formats(tmp_path, monkeypatch):
+    from scripts import protocol
+    monkeypatch.setattr(protocol, "ROOT", tmp_path)
+    for name in ("CONTRACT.md", "requirements.txt", "requirements-study.txt", "PAYMENT_PROTOCOL.md"):
+        (tmp_path / name).touch()
+    source = tmp_path / "service" / "app.py"
+    source.parent.mkdir()
+    source.write_bytes(b"pass\n")
+    expected = protocol.snapshot()
+    assert "service/app.py" in expected["files"]
+    source.write_bytes(b"pass\r\n")
+    assert protocol.snapshot() == expected
+    source.write_bytes(b"raise\r\n")
+    assert protocol.snapshot() != expected
+
+
 def test_protocol_drift(monkeypatch):
     from scripts import protocol
     current = protocol.snapshot()

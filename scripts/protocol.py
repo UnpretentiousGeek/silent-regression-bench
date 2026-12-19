@@ -13,7 +13,10 @@ def snapshot():
                                       "PAYMENT_PROTOCOL.md")]
     for directory in ("harness", "scripts", "tasks", "service", "tests_visible", "provider", "variants"):
         files.extend(p for p in (ROOT / directory).rglob("*") if p.suffix in {".py", ".md"})
-    hashes = {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(files)}
+    hashes = {}
+    for path in sorted(files):
+        content = path.read_bytes().replace(b"\r\n", b"\n")
+        hashes[path.relative_to(ROOT).as_posix()] = hashlib.sha256(content).hexdigest()
     identity = hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
     return dict(revision=2, identity=identity, files=hashes)
 

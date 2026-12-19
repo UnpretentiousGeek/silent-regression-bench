@@ -33,6 +33,9 @@ Record feasibility criteria before viewing outcomes. Report null results.
 
 ## Offline payment freeze 1
 
+- The [lock](scripts/protocol.py) uses forward slashes and LF line endings
+  so Windows and Linux verify the same text. The pre-merge lock identity
+  changed only for the verifier. Workloads and grading are unchanged.
 - [Full development matrix](results/matrix_v2.md) passed. All 442 grades
   were valid. All 181 failing runs reproduced twice with
   matching evidence, including operation IDs. No expected trigger was missed.
