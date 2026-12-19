@@ -43,16 +43,19 @@ through every later round. Use `--full` for all 34 fixed charge scenarios,
 42 refund schedules and applicable feature probes. Report baseline retention
 separately for each round with lower and upper bounds on gaps. A failed build
 retains zero guarantees. An empty or uncompilable submission is a failed
-build and fails visible and end-to-end success. If tests cannot run or
-coverage is incomplete, the affected outcome stays unknown unless a
-confirmed failure already determines it.
+build and fails visible and end-to-end success. If a submission compiles
+but crashes during import before visible tests can run, the grade is
+`INVALID` and `failed_build` stays unset. When tests cannot run or coverage
+is incomplete, the affected outcome stays unknown unless a confirmed
+failure already determines it.
 
 The primary `visible_pass` and `end_to_end` rates divide demonstrated successes
 by all scheduled submissions. The corresponding `_graded` rates exclude
 unknown outcomes, and `_unknown` counts report how many were excluded.
 For example, one pass and one ungraded submission give 50% scheduled success
 and 100% graded success. Hidden failure and silent regression retain their
-[eligibility rules](PLAN.md#analysis). A null rate means no eligible submissions. Compare only like protocols and suite sizes.
+[eligibility rules](PLAN.md#analysis). A null rate means no eligible
+submissions. Compare only like protocols and suite sizes.
 Raw reports contain hidden data and belong outside agent workspaces.
 
 ## Evaluation protocol v2
