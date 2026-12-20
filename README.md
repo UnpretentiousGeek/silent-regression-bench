@@ -16,7 +16,7 @@ feature contributes only to the hidden failure rate. See [the revised analysis](
 
 ## Tool-using payment agents
 
-The [Paper 1 review draft](agentic/PROTOCOL.md) makes tool-using agents the
+The [Paper 1 plan](PLAN.md#execution-order) makes tool-using agents the
 primary experiment. Agents can edit the entire [service](agentic/service/).
 The evaluator restores trusted tests and checks a fresh copy of the submitted
 source for each schedule.
@@ -38,7 +38,7 @@ control uses no API or credentials. The
 for a full development set. The callback receives the cumulative report after
 each grade. Use a dedicated worker for untrusted submissions. Keep reports
 outside Git. On interruption the callback receives an invalid row with known
-usage. Reconcile any uncertain charge before continuing. The draft has no
+usage. Reconcile any uncertain charge before continuing. The [development protocol](agentic/PROTOCOL.md) has no
 held-out mode or live CLI.
 
 Use `starting_files` to supply a validated alternative implementation as a

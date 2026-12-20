@@ -1,8 +1,8 @@
 # Project progress
 
-## Tool-using agents · 20 December 2026 · In review
+## Tool-using agents · 20 December 2026
 
-The [Paper 1 draft](PLAN.md#payment-study) makes tool-using agents primary.
+The [Paper 1 plan](PLAN.md#payment-study) makes tool-using agents primary.
 The [original freeze](PAYMENT_PROTOCOL.md) remains a separate control.
 The new [development runner](agentic/run.py) accepts multi-file snapshots
 and runs commands and grading in separate containers. The nine-module
@@ -10,9 +10,10 @@ baseline passed 12 visible tests and 34 development schedules. The
 [scripted demo](results/agentic_development.md) shows how a missing feature
 produces visible failures and a coverage gap. No live model results.
 
-Next, [validate the agent protocol](agentic/PROTOCOL.md#feasibility) on a
-dedicated worker. Check larger implementations, both feature orders and
-actual usage before sizing replication. Keep reserved cases sealed.
+Follow the [execution order](PLAN.md#execution-order). Finish the Claude CLI
+adapter and verify both scripted orders on a dedicated worker before the
+exploratory run. Then validate larger payment implementations, run the matched
+comparison and size replication from observed usage. Keep reserved cases sealed.
 
 ## Grading revision 2
 

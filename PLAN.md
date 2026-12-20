@@ -1,6 +1,6 @@
 # Silent Regression: Measuring Correctness Retention in Agent-Generated Payment System Upgrades
 
-Paper 1 · Review draft · 20 December 2026 · [Implementation status](PROGRESS.md)
+Paper 1 · 20 December 2026 · [Implementation status](PROGRESS.md)
 
 ## Research question
 
@@ -133,17 +133,29 @@ if validation still fails.
    twice from clean state with the same trigger and violation. Resolve instability
    before agent tests. If visible tests catch everything, try one more realistic
    asynchronous case and document any remaining lack of added value.
-2. **Explore.** Run the separate freeze 1 pilot with and without its retry
-   hint. Keep both conditions. Verify the agent workspace and independent
-   grader with scripted edits. Apply the [feasibility criteria](agentic/PROTOCOL.md#feasibility)
-   before collecting live agent data.
-3. **Compare.** Pin the development revision and record the analysis choices
-   before inspecting results. Run all three agent arms for five rounds.
-   Estimate cost and variability. Trace example failures to first onset.
-4. **Replicate.** Freeze the runner. Choose independent trajectory count from
-   pilot variability and target precision. Run held-out tasks with new seeds.
-   If underfunded, label results exploratory and report uncertainty. Report null
-   findings and assess the checker’s added detection value independently.
+2. **Finish the harness.** Integrate Claude CLI as an exploratory adapter.
+   Verify isolation, usage accounting, fresh conversations and inheritance
+   after failure on a dedicated worker. Run all five scripted upgrades in
+   both orders before live evaluation.
+3. **Explore.** Start with one five-round incremental trajectory on the compact
+   service. Target Opus 5.5 if available, with high effort and isolated shell,
+   editing, search and visible tests. Record the actual model and CLI version.
+   Confirm subscription coverage and disable paid fallback. Keep this pilot
+   separate from the API comparison and the freeze 1 pilot with and without
+   its retry hint. Preserve perfect, failed and inconclusive runs.
+4. **Expand the payment system.** Validate independently written services
+   with migrations, accounting, workers, recovery and provider boundaries.
+   Aim for roughly 3,000–8,000 substantive lines where the domain warrants
+   them. Document cross-component obligations and compare each starting
+   service separately. Preserve the compact baseline and its results.
+5. **Compare.** Apply the [feasibility criteria](agentic/PROTOCOL.md#feasibility).
+   Pin the revision, models, rates and analysis before inspecting outcomes.
+   Target five matched sets per model and implementation across all three
+   arms. Use measured costs and paired variability to size a funding request.
+6. **Replicate.** Freeze the agent runner before opening reserved cases.
+   Use new seeds, replay failures and trace first onset. Report uncertainty,
+   missing coverage and null results in the paper. Label underfunded
+   comparisons exploratory.
 
 ## Optional replication studies
 
