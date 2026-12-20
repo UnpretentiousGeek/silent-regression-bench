@@ -14,6 +14,43 @@ A silent regression requires a visible pass and a previously passing
 obligation that now fails under the same workload. A first failure on a new
 feature contributes only to the hidden failure rate. See [the revised analysis](PLAN.md#analysis).
 
+## Tool-using payment agents
+
+The [Paper 1 review draft](agentic/PROTOCOL.md) makes tool-using agents the
+primary experiment. Agents can edit the entire [service](agentic/service/).
+The evaluator restores trusted tests and checks a fresh copy of the submitted
+source for each schedule.
+
+Use the [Linux environment](reproduction/README.md#set-up) with Python 3.12
+and the pinned Docker image. Run from the repository root as a non-root user.
+Choose an unused output path.
+
+```bash
+SRB_TEST_DOCKER=1 python -m pytest tests_harness/test_agentic*.py -q
+SRB_ISOLATE=1 python -m agentic.run demo --json /tmp/payment-agent-demo.json
+```
+
+The demo edits two files and runs the health test in a disposable container.
+It deliberately omits partial refunds. Expect visible failures and a `GAP`
+because the missing refund cannot trigger a lost provider reply. This negative
+control uses no API or credentials. The
+[runner](agentic/run.py) exposes `study(agent, seed=0, full=True, checkpoint=...)`
+for a full development set. The callback receives the cumulative report after
+each grade. Use a dedicated worker for untrusted submissions. Keep reports
+outside Git. On interruption the callback receives an invalid row with known
+usage. Reconcile any uncertain charge before continuing. The draft has no
+held-out mode or live CLI.
+
+Use `starting_files` to supply a validated alternative implementation as a
+mapping from service-relative paths to UTF-8 text. Pass complete reports to
+`python -m scripts.study` for the paired analysis. After metered development
+runs, use `python -m agentic.cost SET1.json SET2.json` with all sets from one
+model and implementation. It estimates replication cost from both paired
+contrasts and the whole 15-submission bill. Resolve gaps and invalid grades
+before sizing. Never drop affected sets to obtain an estimate.
+
+## Single-message control costs
+
 The cost script prices an initial three-task pilot with and without the hint
 and the selected comparison. Defaults are five seeds per model and $1,000 total.
 A separate sponsorship analysis treats each final variant as a full chain.
@@ -193,6 +230,8 @@ the submitted `app.py`. Default local execution isolates state only.
 a power loss.
 
 ## Running an agent
+
+This manual exporter is for the single-file control. Use the tool-using runner above for multi-file grading.
 
 Give the agent a copy of only the visible parts:
 

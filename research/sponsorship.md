@@ -1,15 +1,15 @@
 # Sponsor a replication of the payment upgrade study
 
-Draft for discussion · December 2026
+Review draft · 20 December 2026
 
 ## The decision
 
 When a coding agent passes the tests for a new payment feature, can a team
-still rely on a previously verified recovery path? We seek up to **$15,000**
-in metered inference support, with a smaller **$5,000** option, to test
-whether incremental edits, fresh rebuilds and a fixed recovery checklist
-retain different guarantees. We will request a final amount after measuring
-actual token use and variability. Separate pilot credits remain pending.
+still rely on a previously verified recovery path? We plan to compare
+incremental edits, fresh rebuilds and a fixed recovery checklist. Agents
+can edit multiple modules, run tests and debug before submission. We will
+request metered inference support after measuring actual cost and variability.
+Separate pilot credits remain pending.
 
 ## Evidence so far
 
@@ -24,7 +24,7 @@ method. We have no model failure rate to report yet.
 
 1. **Before sponsorship.** Confirm isolation, model versions and the cost
    ceiling. Use approved pilot support to compare three upgrades with and
-   without a short hint. Run five-round development sets to measure the
+   without a short hint. Run separate five-round agent sets to measure the
    variance of the final paired contrasts. Share a cost and precision memo.
 2. **On agreement.** Fix the set count and implementation coverage before
    examining held-out outcomes. Run matched sets on reserved payment
@@ -36,30 +36,19 @@ method. We have no model failure rate to report yet.
    null and negative results. No sponsor veto over findings or publication.
    Keep reserved tests private during evaluation.
 
-## Cost scenarios
+## How we will size the request
 
-The [scripted projection](../results/budget_v2.md) assumes Haiku 4.5 and
-Sonnet 4.6 at standard uncached [API prices](https://platform.claude.com/docs/en/about-claude/pricing).
-One seed on one starting implementation across both models and all arms
-costs an estimated $3.40. For planning, multiply by three for uncertainty,
-giving about $10.20 per paired two-model run. The estimates below exclude
-worker hosting, labor and the pilot. They assume similar prompt lengths
-across services. They are neither invoices nor commitments.
+The [scripted cost projection](../results/budget_v2.md) covers a single-file
+control. It cannot price a tool-using agent that repeatedly reads command
+output and edits source. The earlier $5,000 and $15,000 scenarios remain
+unverified for this design.
 
-| Runs per model and implementation | Three starting implementations, two models | Implication |
-| ---: | ---: | --- |
-| 30 | $918 | Minimum under the current rule |
-| 100 | $3,060 | Fits the smaller option |
-| 200 | $6,120 | Requires more than $5,000 |
-| 400 | $12,240 | Fits the larger option |
-
-The [precision rule](../PAYMENT_PROTOCOL.md) uses the larger paired standard
-deviation within each model and implementation. At 0.20 it calls for 62
-matched sets, at 0.40 for 246. Sample sizes can differ by stratum.
-The two feature orders share the set count. A new feature variant would
-need separate scoping. We do not assume 30–40 independent variants.
-If the measured design costs less than $5,000, request the smaller actual
-amount. If the cap cannot support the target, disclose the exploratory scope.
+For each model and implementation, [measure](../agentic/cost.py) the billed cost of all 15
+submissions in a matched set. Multiply the average cost by the number of
+sets required by the [precision rule](../agentic/PROTOCOL.md#analysis).
+Sum across approved combinations. Report cost variation and any requested
+contingency separately. Exclude pilot usage, hosting and labor. If funding
+falls short, disclose the achieved precision and label the study exploratory.
 
 ## A useful first conversation
 

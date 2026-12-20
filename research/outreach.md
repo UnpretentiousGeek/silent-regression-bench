@@ -1,6 +1,6 @@
 # Outreach preparation
 
-Internal draft · No outreach sent
+Review draft · 20 December 2026 · No outreach sent
 
 ## Who to approach
 
@@ -27,7 +27,8 @@ Hi [name],
 We are studying payment upgrades that pass visible tests but lose a guarantee
 the previous version demonstrated. In a controlled test, nine of ten
 intentionally broken services passed visible tests. A separate checker
-detected all ten. We are preparing to measure what happens with coding agents.
+detected all ten. We plan to test whether agents preserve these guarantees when they can
+edit multiple files, run tests and debug before submission.
 
 Would you have 20 minutes to walk through one synthetic retry failure and
 tell us how your team would evaluate it? We do not need customer data or
@@ -39,7 +40,7 @@ access to your systems.
 
 Hi [name],
 
-Our development comparison measured [billed cost per set] and [paired
+Our five-round comparison of tool-using agents measured [billed cost per set] and [paired
 variability by model]. We propose [set counts] across [approved starting
 services] for [amount] in inference support. We will report all outcomes,
 including inconclusive comparisons, and share a reproducible evaluation

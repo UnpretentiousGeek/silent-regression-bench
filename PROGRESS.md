@@ -1,12 +1,18 @@
 # Project progress
 
-## Paper 1 scope · 18 December 2026
+## Tool-using agents · 20 December 2026 · In review
 
-Only the [payment study](PLAN.md#payment-study) is required. The evidence below
-comes from harness validation and scripted controls. Use the
-[offline freeze](PAYMENT_PROTOCOL.md) and run the approved payment pilot
-before allocating engineering resources to [optional replication studies](PLAN.md#optional-replication-studies).
-Record feasibility criteria before viewing outcomes. Report null results.
+The [Paper 1 draft](PLAN.md#payment-study) makes tool-using agents primary.
+The [original freeze](PAYMENT_PROTOCOL.md) remains a separate control.
+The new [development runner](agentic/run.py) accepts multi-file snapshots
+and runs commands and grading in separate containers. The nine-module
+baseline passed 12 visible tests and 34 development schedules. The
+[scripted demo](results/agentic_development.md) shows how a missing feature
+produces visible failures and a coverage gap. No live model results.
+
+Next, [validate the agent protocol](agentic/PROTOCOL.md#feasibility) on a
+dedicated worker. Check larger implementations, both feature orders and
+actual usage before sizing replication. Keep reserved cases sealed.
 
 ## Grading revision 2
 
