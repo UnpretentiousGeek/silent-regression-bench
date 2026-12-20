@@ -23,6 +23,9 @@ Check the estimates against actual billed usage before scaling up.
 
 ## Offline payment freeze
 
+See the [reproduction guide](reproduction/README.md) for the Linux worker,
+[additional starting services](baselines/README.md) and offline checks.
+
 Read [the protocol](PAYMENT_PROTOCOL.md) before using the runner. From a
 clean checkout install the study dependencies, verify the lock and run the
 trusted offline checks. No API credentials are needed.

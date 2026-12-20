@@ -1,0 +1,80 @@
+# What prior work already measures
+
+Paper 1 · Targeted literature review · 19 December 2026
+
+**Claim to test.** How often does an upgrade pass its visible tests yet lose a
+payment guarantee that the preceding version demonstrated under the same
+fault? Does round-five baseline retention differ when an agent edits its last
+submission or rebuilds all requirements from the original service?
+
+The closest precedent is [BOBA](https://arxiv.org/html/2611.02207v1).
+Its grader reruns hidden tests for earlier requests, distinguishes regressions
+from unresolved mistakes, and continues from the submitted code in a fresh
+conversation after failure. Those design choices already exist. A comparison
+with a single request on a human-written predecessor answers a different
+question from reconstructing all accumulated requirements from round zero.
+
+## Comparison by measurement
+
+Each row describes the evaluation documented by the authors. The final column
+identifies the additional evidence that the [payment study](../PLAN.md) seeks.
+
+| Primary source | What the source measures | What matters for Paper 1 |
+| --- | --- | --- |
+| [BOBA](https://arxiv.org/html/2611.02207v1), grading procedure and Appendix D.9 | Hidden checks across chained requests, including previously passing tests that now fail. | Require an observed pass on the benchmark's cumulative visible suite and confirm the hidden failure under replay. An agent declaring success is insufficient. |
+| [SWE-Chain](https://arxiv.org/html/2605.14415v1), evaluation metrics | Successive package upgrades inherit agent edits. Its precision metric penalizes breakage of previously passing tests. | Estimate a submission-level rate conditional on visible success and complete paired evidence. Count an upgrade once even when several faults expose it. |
+| [FeatureArc](https://arxiv.org/html/2610.37434v1), in-chain regression rate | Tests the final feature after each stage passed its new-behavior checks at completion. | Locate the adjacent transition where a previously demonstrated guarantee fails. A later repair can hide that loss at the final checkpoint. |
+| [FeatureLoop](https://arxiv.org/html/2610.35488v1) and [EvoCode-Bench](https://arxiv.org/abs/2605.24110) | Cumulative checks track earlier functionality under changing requirements. EvoCode-Bench also tests individual rounds from reference-completed states. | Keep the prior submission even after visible failure. Give the fresh arm the original service, the cumulative request and the cumulative allowance. |
+| [Multi-step SWE](https://arxiv.org/abs/2611.07166) and [SlopCodeBench](https://arxiv.org/abs/2603.24755) | Agent-written code carries forward. SlopCodeBench also measures complexity and redundancy over extensions. | Measure externally observable settlement, balances and recovery. Code complexity alone cannot establish a duplicate charge. |
+| [Weco SpecBench](https://github.com/WecoAI/SpecBench), benchmark description | Compares visible and withheld suite scores for the same programming task. | Require a prior demonstrated pass. A visible-hidden gap alone cannot distinguish an old defect from a new regression or establish intent to exploit a test. |
+| [Update from Hell / DEPBENCH](https://arxiv.org/abs/2608.30300) and [RoadmapBench](https://arxiv.org/abs/2605.15846) | Agents adapt to dependency changes or implement a target release from a source snapshot. | Keep each tested payment obligation fixed across the pair. A newly introduced refund requirement has no prior pass at introduction. |
+| [Jepsen](https://github.com/jepsen-io/jepsen), test execution | Injects faults during operations and checks recorded histories. | Compare successive submitted services against provider commits, client replies and the public API. This is a bounded contract check, without a general proof of consistency. |
+| [SRE-Marathon](https://arxiv.org/abs/2609.33023) | A persistent operator handles incidents under scheduled faults and deployed changes. | Grade the service after the coding turn ends. The coding agent cannot intervene during a fault or see the private trace. |
+| [DDBench](https://arxiv.org/abs/2608.14863) and [DistDebug-Bench](https://web.eecs.umich.edu/~ryanph/paper/distdebugbench-neurips26.pdf) | Agents repair or diagnose distributed-system bugs. | Keep detection separate from diagnosis. A replay establishes reproducibility. Attributing the cause to an edit requires a separate reversal check. |
+| [SWE-Quant](https://arxiv.org/abs/2612.21946) | Financial software grading distinguishes silent quantitative errors and regressions. | Identify payment operations across retries, delayed replies and restarts. A correct aggregate balance can conceal two offsetting errors. |
+
+## What would distinguish this study
+
+Consider a provider that commits a charge and loses its reply. The original
+build reconciles the charge. The next build passes visible tests but creates a
+second provider commit on retry. The relevant evidence includes the order,
+the two builds, the same workload, observed triggers on both versions and
+matching violation evidence on two clean reruns of the failure. A missed
+trigger leaves a coverage gap. A failure on both builds is persistent.
+Neither supports a new regression on this pair.
+
+The sources reviewed here do not establish the entire combination of agent
+upgrades, observed payment faults, replay-confirmed adjacent loss under a
+visible pass and a matched cumulative rebuild. This supports a narrow
+methods contribution. Avoid priority claims about hidden tests, repeated
+upgrades, fresh conversations, failure carry-over, fault injection or
+regression detection individually.
+
+Keep [the primary retention contrast](../PAYMENT_PROTOCOL.md) separate
+from the conditional regression rate. Retention can fall when a build fails
+visibly. A recovered silent regression can leave final retention intact.
+Fresh-arm transitions compare independent attempts and cannot identify a
+bad inherited edit. Report actual usage because equal allowances do not
+ensure equal consumption.
+
+## Search record and limits
+
+Searched the web and the arXiv literature index for the four titles or
+project names in [the plan](../PLAN.md#buyer-discovery-and-next-steps).
+Expanded with combinations of “coding agents”, “evolving requirements”,
+“pass-to-fail”, “from scratch”, “fault injection”, “distributed systems” and
+“payment”. Followed the related work in Multi-step SWE to SWE-Chain and
+EvoCode-Bench. Included direct precedents for a grading decision or control.
+Used author papers, abstract records and project repositories. Checked the
+grading passages of BOBA, FeatureArc, FeatureLoop and SWE-Chain. Other
+comparisons use the linked primary summaries or documentation. This was a
+targeted review, without a systematic exclusion count or independent
+reproduction of the cited results.
+
+**Unresolved lead.** Exact-title and shortened searches for “Silent
+Regressions: The Verification Gap in Coding Agents” did not yield a verifiable
+primary publication. A secondary mention alone cannot establish its authors,
+venue or findings. Keep it out of the bibliography pending a primary record.
+Repeat the title and competing-benchmark searches before submission. New
+preprints, revised versions and unindexed industry evaluations could narrow
+the proposed contribution.

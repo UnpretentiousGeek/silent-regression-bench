@@ -1,0 +1,8 @@
+{
+  "protocol": "e2fc26dc4909b08884e5d168c20457c0ec479c4ae61d67b2fab5bc8bea5b6834",
+  "baselines": {
+    "journal": "80604a9c94f28ce36f8a89fb93f1081d5b7d0cb2926e0bdc3acfbeb04d5a914e",
+    "ledger": "7d8fdd70403e99c147ec6d6e27cdc21f23f71bc6601b154c1568148f3e52b200"
+  },
+  "reserved_archive_sha256": "ba2f7991406f44a787ec57a2ca22e6a9bf0fdb952be8914091cf7b3476fd6328"
+}

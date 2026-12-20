@@ -48,6 +48,19 @@ Record feasibility criteria before viewing outcomes. Report null results.
   [plots](results/synthetic/trajectories.pdf) exercise paired resampling.
   The split tests use stubs. No reserved schedules or variants were exercised.
 
+## Offline preparation · 19 December 2026
+
+- [Two additional starting services](baselines/README.md) each passed 12
+  visible tests and 34 development schedules on Windows and in Docker.
+  The [WSL 2 rehearsal](results/docker_rehearsal.md) reproduced all 362
+  matrix replays and passed 30 scripted submissions across both orders.
+  A shared WSL host cannot certify a dedicated worker.
+- The [reserve commitment](reproduction/inputs.json) covers two locally
+  sealed feature variants. Only syntax and integrity were checked.
+- [Literature review](research/literature.md), [methods draft](research/manuscript.md),
+  [sponsor brief](research/sponsorship.md) and [outreach drafts](research/outreach.md)
+  are ready for review. The budget scenarios are projections.
+
 ## Before live experiments
 
 Confirm the [freeze](PAYMENT_PROTOCOL.md), model IDs, rates, account spending
