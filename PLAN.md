@@ -1,6 +1,6 @@
 # Silent Regression: Measuring Correctness Retention in Agent-Generated Payment System Upgrades
 
-Paper 1 · 18 December 2026 · [Implementation status](PROGRESS.md)
+Paper 1 · Review draft · 20 December 2026 · [Implementation status](PROGRESS.md)
 
 ## Research question
 
@@ -25,12 +25,28 @@ builds, adjacent comparisons measure variation between independent attempts.
 
 ## Payment study
 
-Use protocol v2 for the five cumulative upgrades below. Run the payment pilot
-first. Target multiple independently written starting services and coding-agent
+The [tool-using agent study](agentic/PROTOCOL.md) is the primary experiment.
+Agents can inspect the exported repository, edit the entire payment implementation,
+run visible tests and debug before submission. This lets us ask whether previously
+verified recovery paths still fail after agents have had a chance to test their work.
+The [single-file, single-message study](PAYMENT_PROTOCOL.md) remains a separate
+control under freeze 1. Preserve its pilot and report its results independently.
+The starting code, tools, prompts and allowances change together. A difference
+between studies cannot identify the effect of tools alone.
+
+Retain the v2 grading workloads and fault schedules for both studies.
+Target multiple independently written starting services and coding-agent
 models, several valid feature orders and independent trajectories. Pair arms
 within each starting service, model, order and seed. Validate each baseline
 against the same public contract. Checker calibration controls alone do not
 constitute independent agent experiments. Disclose any coverage shortfalls.
+
+The [modular service](agentic/service/) adds migrations, an accounting journal,
+ledger postings and durable recovery jobs to the charge workflow.
+Use it to verify editing and grading. Before the main study, validate larger
+implementations with real dependencies across persistence, recovery, provider
+calls and API handlers. Document which components each upgrade touches and
+how the implementations differ. File counts alone cannot establish complexity.
 
 Before examining contrasts, record the precision target, smallest meaningful
 difference, exclusions, trajectory count rule and held-out split. Report
@@ -72,7 +88,7 @@ changes. Begin every round with a clean conversation and cumulative requirements
 | Fresh rebuild | Original working service and cumulative requirements, without previous edits, transcripts or feedback | r × B |
 | Guided incremental | Incremental inputs plus a fixed checklist for retries, duplicate events, lost responses and restart recovery | B |
 
-Freeze tool access and scale time limits with the allowance. Count input, output,
+Freeze tool access and scale time and turn limits with the allowance. Count input, output,
 tool feedback and checklist tokens consistently. Five rebuilds consume up to 15B.
 Each incremental arm gets 5B, for **25B per matched set**. Record actual tokens,
 turns, elapsed time and cost per submission.
@@ -101,9 +117,11 @@ trigger coverage by arm. Empty denominators are undefined. Separate lost or
 duplicated money, incorrect recovered balances and missed deadlines. Report
 allowed transient staleness as a diagnostic.
 
-## Four-week execution
+## Execution order
 
-This schedule covers payment validation, exploration and held-out payment replication.
+Run development and replication in separate stages. Record funding and
+obtain explicit approval before paid calls. The initial three-week credit
+window, if granted, covers feasibility work. It does not set the sample size.
 
 Reserve feature variants and fault combinations for replication before tuning.
 Allow one documented repair per failed validation step. Pause dependent claims
@@ -115,12 +133,13 @@ if validation still fails.
    twice from clean state with the same trigger and violation. Resolve instability
    before agent tests. If visible tests catch everything, try one more realistic
    asynchronous case and document any remaining lack of added value.
-2. **Explore.** Run three tasks with two models and five seeds each. Repeat with
-   “Handle retries and duplicates.” Keep both conditions even if the gap closes.
-   For uniform success or failure, adjust only development tasks and log changes.
-3. **Compare.** Before inspecting results, record the retention contrast, smallest
-   meaningful gap, exclusions and analysis method. Run all three arms for five
-   rounds. Estimate cost and variability. Trace example failures to first onset.
+2. **Explore.** Run the separate freeze 1 pilot with and without its retry
+   hint. Keep both conditions. Verify the agent workspace and independent
+   grader with scripted edits. Apply the [feasibility criteria](agentic/PROTOCOL.md#feasibility)
+   before collecting live agent data.
+3. **Compare.** Pin the development revision and record the analysis choices
+   before inspecting results. Run all three agent arms for five rounds.
+   Estimate cost and variability. Trace example failures to first onset.
 4. **Replicate.** Freeze the runner. Choose independent trajectory count from
    pilot variability and target precision. Run held-out tasks with new seeds.
    If underfunded, label results exploratory and report uncertainty. Report null

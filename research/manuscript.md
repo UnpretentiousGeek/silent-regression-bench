@@ -1,6 +1,6 @@
 # Silent Regression: Measuring Correctness Retention in Agent-Generated Payment System Upgrades
 
-Draft for Paper 1 · 19 December 2026 · Methods and design before model evaluation
+Review draft for Paper 1 · 20 December 2026 · Methods and design before model evaluation
 
 ## Introduction
 
@@ -67,20 +67,22 @@ The guided arm also receives a fixed checklist for retries, duplicate events,
 lost responses and restart recovery. The fresh arm starts each round from
 the original service. All arms receive cumulative requirements.
 
-Each round begins with one new conversation. The model receives the exported
-prompt and returns one complete file. No earlier feedback, hidden traces,
-tools or repair turns enter the comparison. One allowance unit comprises
-32,000 combined tokens and 300 seconds. Each incremental arm receives one
-unit per round. A fresh attempt at round r receives r units, matching the
-cumulative allowance available to its incremental counterpart at that round.
-The five fresh attempts together consume up to 15 units, versus five per
-incremental arm. We report actual usage and elapsed time separately.
+Each round begins with a new conversation and an isolated workspace.
+The [agent protocol](../agentic/PROTOCOL.md) lets a model inspect and edit
+the payment implementation, run visible tests and debug using shell commands.
+The grader evaluates the submitted service tree against clean copies of the
+tests. Earlier conversations and hidden results stay outside the workspace.
+The provisional development allowance is 200,000 combined tokens, 600 seconds
+and 20 model turns per unit. Repeated prompts include tool feedback.
+Each incremental arm receives one unit per round. A fresh attempt at round r
+receives r units. Each matched set allows 25 units. We report actual usage.
 
-The proposed pilot crosses two approved model versions with seeds 0–4 and
-the first three incremental upgrades, with and without a brief retry hint.
-The five-round development comparison omits this hint. Only complete
-five-round matched designs can estimate the variability of the final
-contrasts. The three-round pilot alone cannot size replication.
+We plan five development sets per model and implementation using seeds 0
+through 4. The [single-message control](../PAYMENT_PROTOCOL.md) retains
+its separate three-round pilot with and without a retry hint. Its model
+rewrites one file without tools. The two studies differ in implementation,
+prompts and budgets as well as tool access. We cannot isolate a tool effect
+by comparing them. We size agent replication from full agent sets only.
 
 ### Outcomes and estimation
 
