@@ -115,3 +115,11 @@ else:
     changed[2] = "13"
     assert check(account, intents, payments, debits[:-1] + [changed]) == ["ledger mismatch"]
     print("Replay detected extra debit and wrong amount")
+    if os.environ.get("EXPORT_SETTLEMENT") == "1":
+        # Retain only the synthetic public fields consumed by the reporting job.
+        fields = ("transactionId", "transactionExternalKey", "transactionType",
+                  "effectiveDate", "status", "amount", "currency", "processedAmount",
+                  "processedCurrency")
+        rows = [dict({name: tx[name] for name in fields}, accountId=account,
+                     paymentId=p["paymentId"]) for p in payments for tx in p["transactions"]]
+        Path("/tmp/settlement.json").write_text(json.dumps({"transactions": rows}))

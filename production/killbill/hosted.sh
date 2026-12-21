@@ -4,6 +4,11 @@ cd "$(dirname "$0")"
 tree=$(realpath "${1:?core tree}")
 jars=$(realpath "${2:?built jars}")
 scenario=${3:?normal or loss}
+export_settlement=0
+if [[ $# == 4 ]]; then
+    [[ ! -e $4 ]]
+    export_settlement=1
+fi
 [[ $scenario == normal || $scenario == loss ]]
 (cd "$jars" && sha256sum -c SHA256SUMS)
 kb=killbill/killbill@sha256:e135615bd14f8ff52d258a4b6a936b4cd0276e30a874a7e2c4690f7a1e28f7f1
@@ -19,7 +24,7 @@ trap cleanup EXIT
 docker run -d --network "$net" --network-alias db --name "$net-db" \
     -e MYSQL_ROOT_PASSWORD=localonly "$db" >/dev/null
 docker run -d --network "$net" --network-alias gateway --name "$net-gw" \
-    -e SCENARIO="$scenario" "$py" python -c "$(cat hosted-gateway.py)" >/dev/null
+    -e SCENARIO="$scenario" -e EXPORT_SETTLEMENT="$export_settlement" "$py" python -c "$(cat hosted-gateway.py)" >/dev/null
 docker create --network "$net" --network-alias app --name "$net-app" \
     -e KB_ADMIN_PASSWORD=localonly -e JAVA_TOOL_OPTIONS=-Xlog:class+load=info:file=/tmp/classes.log \
     -e KILLBILL_DAO_URL=jdbc:mysql://db:3306/killbill -e KILLBILL_DAO_USER=root \
@@ -70,3 +75,6 @@ docker exec "$net-app" bash -ec '
 '
 
 echo "elapsed_seconds=$SECONDS"
+if [[ $export_settlement == 1 ]]; then
+    (set -C; docker exec "$net-gw" cat /tmp/settlement.json > "$4")
+fi
