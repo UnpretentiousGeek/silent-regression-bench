@@ -32,6 +32,7 @@ jobs:
       - name: Verify installed CLI against loopback only
         env:
           SRB_TEST_CLAUDE: '1'
+          SRB_TEST_DOCKER: '1'
         run: |
           claude --version
           python -m pytest tests_harness/test_claude_transport.py -q --tb=no

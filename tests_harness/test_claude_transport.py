@@ -3,17 +3,20 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 import subprocess
+import shutil
 from threading import Thread
 
 import pytest
 
-from agentic import claude_cli
+from agentic import claude_cli, run
 from scripts.experiment import Request
 
 
 @pytest.mark.skipif(os.getenv("SRB_TEST_CLAUDE") != "1", reason="Requires installed Claude Code")
 def test_local_cli_transport(tmp_path, monkeypatch):
     requests = []
+    responses = iter(["DONE", "DONE",
+                      "echo offline-canary > service/marker.txt && cat service/marker.txt", "DONE"])
     model = "claude-sonnet-4-6"
 
     class Handler(BaseHTTPRequestHandler):
@@ -25,6 +28,9 @@ def test_local_cli_transport(tmp_path, monkeypatch):
                 self.send_error(404)
                 return
             data = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            if data["model"] != model:
+                self.send_error(400)
+                return
             requests.append(data)
             message = dict(id="msg_test", type="message", role="assistant", model=model,
                            stop_reason=None, stop_sequence=None, content=[],
@@ -33,7 +39,7 @@ def test_local_cli_transport(tmp_path, monkeypatch):
             events = [
                 dict(type="message_start", message=message),
                 dict(type="content_block_start", index=0, content_block=dict(type="text", text="")),
-                dict(type="content_block_delta", index=0, delta=dict(type="text_delta", text="DONE")),
+                dict(type="content_block_delta", index=0, delta=dict(type="text_delta", text=next(responses))),
                 dict(type="content_block_stop", index=0),
                 dict(type="message_delta", delta=dict(stop_reason="end_turn", stop_sequence=None),
                      usage=dict(output_tokens=2)),
@@ -48,9 +54,12 @@ def test_local_cli_transport(tmp_path, monkeypatch):
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
-    run = subprocess.run
+    execute = subprocess.run
 
     def local(args, **kwargs):
+        if args[0] == "docker":
+            return execute(args, **kwargs)
+        assert args[0] == shutil.which("claude")
         if args[1] == "auth":
             status = dict(loggedIn=True, authMethod="claude.ai", apiProvider="firstParty",
                           subscriptionType="pro")
@@ -61,7 +70,7 @@ def test_local_cli_transport(tmp_path, monkeypatch):
                    CLAUDE_CONFIG_DIR=str(tmp_path / "empty-config"),
                    ANTHROPIC_API_KEY="offline-placeholder",
                    ANTHROPIC_BASE_URL=f"http://127.0.0.1:{server.server_port}")
-        return run(args, **kwargs)
+        return execute(args, **kwargs)
 
     monkeypatch.setattr(subprocess, "run", local)
     try:
@@ -75,6 +84,17 @@ def test_local_cli_transport(tmp_path, monkeypatch):
             assert len(request["messages"]) == 1
         assert "round-one-canary" not in json.dumps(requests[1])
         assert "round-two-canary" in json.dumps(requests[1])
+        if os.getenv("SRB_TEST_DOCKER") == "1":
+            monkeypatch.setenv("SRB_ISOLATE", "1")
+            tasks = ("partial_refunds",)
+            files = run.baseline()
+            row = run.round_record("upgrade", tasks, files, run.Budget())
+            result = run.edit(agent, "upgrade", tasks, files, 0, row)
+            assert result["marker.txt"] == "offline-canary\n"
+            assert row["stop"] == "submitted" and row["turns"] == 2
+            assert "round-two-canary" not in json.dumps(requests[2])
+            assert "Output:\noffline-canary" in str(requests[3]["messages"][0]["content"]).replace("\\n", "\n")
+            assert not any(r.get("tools") for r in requests)
     finally:
         server.shutdown()
         server.server_close()
