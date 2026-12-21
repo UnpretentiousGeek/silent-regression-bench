@@ -20,10 +20,19 @@ def reference(request):
         command = "DONE"
     else:
         source = ""
-        for task in request.tasks:
+        for task in request.tasks[:-1]:
             source = upgrade(source, task, "reference")
-        # Keep the scripted replacement outside live prompts and use a second module.
-        command = ("set -e\nprintf %s " + shlex.quote(source) + " > service/payments.py\n"
+        if source and not request.rebuild:
+            expected = digest(source) + "  service/payments.py"
+            check = f"echo {shlex.quote(expected)} | sha256sum -c -"
+        else:
+            check = "test ! -e service/payments.py"
+        source = upgrade(source, request.tasks[-1], "reference")
+        # This trusted control deliberately replaces the implementation on each edit.
+        command = ("set -e\n" + check + "\n"
+                   "test ! -e /var/run/docker.sock && test ! -e harness || exit 1\n"
+                   "test \"$(ls /sys/class/net)\" = lo\n"
+                   "printf %s " + shlex.quote(source) + " > service/payments.py\n"
                    "printf 'from payments import main\\nmain()\\n' > service/app.py\n"
                    "python -m pytest tests_visible/test_service.py::test_health -q")
     return Reply(command, estimate(request.prompt), estimate(command), 0.0)
