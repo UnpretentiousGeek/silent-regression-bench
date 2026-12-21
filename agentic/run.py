@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 import time
 
+from agentic.claude_cli import ClaudeCLI
 from agentic.workspace import baseline, bundle, sandbox, validate
 from harness.isolated import IMAGE
 from scripts.analysis import annotate, summarize
@@ -86,7 +87,7 @@ def edit(agent, arm, tasks, files, seed, row):
             reply = agent(Request(tasks, "", prompt, remaining, seed,
                                   rebuild=arm == "fresh", seconds=seconds))
             i, o, cost = reply.input_tokens, reply.output_tokens, reply.cost_usd
-            if (any(type(n) is not int or n < 0 for n in (i, o)) or i + o > remaining
+            if (any(type(n) is not int or n < 0 for n in (i, o))
                     or cost is None or not math.isfinite(cost) or cost < 0):
                 raise ValueError("Missing, invalid or over-budget usage")
             row["turns"] += 1
@@ -94,6 +95,8 @@ def edit(agent, arm, tasks, files, seed, row):
             row["input_tokens"] += i
             row["output_tokens"] += o
             row["cost_usd"] += cost
+            if i + o > remaining:
+                raise ValueError("Over-budget usage. Reconcile before resuming.")
             command = reply.source
             if time.monotonic() >= deadline:
                 raise TimeoutError("Model exceeded the round deadline")
@@ -162,6 +165,9 @@ def grade(files, tasks, full):
 def study(agent, *, seed=0, full=True, budget=Budget(), demo=False, checkpoint=None,
           starting_files=None):
     """Call checkpoint(report) after each graded round, before requesting the next one."""
+    cli = isinstance(agent, ClaudeCLI)
+    if cli and (demo or not full or seed != 0 or checkpoint is None or agent.turns):
+        raise ValueError("Use a new CLI for one complete incremental exploration with checkpoints")
     identity = verify()
     original = baseline() if starting_files is None else starting_files
     initial = grade(original, (), full)
@@ -170,6 +176,8 @@ def study(agent, *, seed=0, full=True, budget=Budget(), demo=False, checkpoint=N
     order = task_order(seed)
     code = {name: Path(__file__).with_name(name).read_text(encoding="utf8")
             for name in ("workspace.py", "run.py", "PROTOCOL.md")}
+    if cli:
+        code["claude_cli.py"] = Path(__file__).with_name("claude_cli.py").read_text(encoding="utf8")
     # Include turn limits and code in the stratum key used by scripts.study.
     runner = digest(json.dumps(code, sort_keys=True))
     protocol = digest(json.dumps([identity, runner, IMAGE, asdict(budget)], sort_keys=True))
@@ -182,7 +190,10 @@ def study(agent, *, seed=0, full=True, budget=Budget(), demo=False, checkpoint=N
                   full=full, demo=demo, model=getattr(agent, "model", "scripted"),
                   pricing=getattr(agent, "pricing", None), budget=asdict(budget),
                   usage="reported" if isinstance(agent, AnthropicAgent) else "estimated", summary={}, rows=[])
-    for arm in (("upgrade",) if demo else ("upgrade", "fresh", "guided")):
+    if cli:
+        report.update(design="claude-cli-exploration", fixture="cli", usage="reported",
+                      cli_version=agent.version, effort="high", cost_basis="CLI estimate only")
+    for arm in (("upgrade",) if demo or cli else ("upgrade", "fresh", "guided")):
         files = original
         rows = []
         for number in range(1, 2 if demo else len(order) + 1):
@@ -191,6 +202,8 @@ def study(agent, *, seed=0, full=True, budget=Budget(), demo=False, checkpoint=N
             row = round_record(arm, tasks, start, budget)
             rows.append(row)
             report["rows"].append(row)
+            if cli:
+                first_turn = len(agent.turns)
             try:
                 files = edit(agent, arm, tasks, start, seed, row)
                 row.update(grade(files, tasks, full))
@@ -198,10 +211,14 @@ def study(agent, *, seed=0, full=True, budget=Budget(), demo=False, checkpoint=N
                 row.update(stop="interrupted", error=type(error).__name__)
                 raise
             finally:
+                if cli:
+                    row["cli_usage"] = agent.turns[first_turn:]
+                    row["estimated_usd"] = row.pop("cost_usd")
                 annotate(rows, initial["runs"])
                 report["summary"][arm] = summarize(rows)
                 report["totals"] = {key: sum(r[key] for r in report["rows"])
-                                    for key in ("input_tokens", "output_tokens", "turns", "cost_usd")}
+                                    for key in ("input_tokens", "output_tokens", "turns",
+                                                "estimated_usd" if cli else "cost_usd")}
                 if checkpoint is not None:
                     checkpoint(report)
     return report
