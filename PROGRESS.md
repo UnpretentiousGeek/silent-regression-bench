@@ -25,8 +25,10 @@ The [production-derived feasibility check](results/killbill.md) retained all
 [three-module core](production/killbill/EXTRACTION.md) keeps 676 Java files.
 The [hosted recovery check](results/killbill.md#hosted-recovery-check--21-december-2026)
 passed two controls and two lost-reply restarts with four matching debits each.
-Next, test submission isolation and validate grading against implementation
-changes. The [proposal](https://app.notion.com/p/43a4c62bd7fe812b8e1ae7527c88f4fb)
+The [settlement controls](results/settlement.md) passed 63 scripted reference
+schedules. Five visibly passing regressions were detected three times each.
+The changes fit in two reporting files. Defer a live pilot until an upgrade
+exercises existing payment and recovery code. The [proposal](https://app.notion.com/p/43a4c62bd7fe812b8e1ae7527c88f4fb)
 remains open. No production study or paid run has been approved.
 
 ## Grading revision 2
