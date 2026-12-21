@@ -10,10 +10,11 @@ baseline passed 12 visible tests and 34 development schedules. The
 [scripted demo](results/agentic_development.md) shows how a missing feature
 produces visible failures and a coverage gap. No live model results.
 
-Follow the [execution order](PLAN.md#execution-order). Finish the Claude CLI
-adapter and verify both scripted orders on a dedicated worker before the
-exploratory run. Then validate larger payment implementations, run the matched
-comparison and size replication from observed usage. Keep reserved cases sealed.
+[Phase 1 checks](results/phase1.md) cover the exploratory Claude CLI,
+isolated multi-file editing, failure inheritance and both scripted orders.
+No subscription quota was used for evaluation. The [next step](PLAN.md#execution-order)
+is one incremental exploration after confirming the model, available Pro
+quota and disabled extra billing. Keep this result separate from API sets.
 
 ## Grading revision 2
 
@@ -71,7 +72,7 @@ comparison and size replication from observed usage. Keep reserved cases sealed.
 ## Before live experiments
 
 Confirm the [freeze](PAYMENT_PROTOCOL.md), model IDs, rates, account spending
-limits, credits and explicit approval. Recheck isolation and full trajectories
-on dedicated workers. Validate each independent payment baseline. Review the
-pilot variance before allocating replication runs. Keep reserved variants
+limits, credits and explicit approval. Recheck isolation on the intended
+live worker. Validate each independent payment baseline. Review the pilot
+variance before allocating replication runs. Keep reserved variants
 unseen during development.

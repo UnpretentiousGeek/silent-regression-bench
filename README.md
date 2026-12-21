@@ -38,8 +38,8 @@ control uses no API or credentials. The
 for a full development set. The callback receives the cumulative report after
 each grade. Use a dedicated worker for untrusted submissions. Keep reports
 outside Git. On interruption the callback receives an invalid row with known
-usage. Reconcile any uncertain charge before continuing. The [development protocol](agentic/PROTOCOL.md) has no
-held-out mode or live CLI.
+usage. Reconcile any uncertain charge before continuing. The
+[development protocol](agentic/PROTOCOL.md) has no held-out mode.
 
 Use `starting_files` to supply a validated alternative implementation as a
 mapping from service-relative paths to UTF-8 text. Pass complete reports to
@@ -48,6 +48,50 @@ runs, use `python -m agentic.cost SET1.json SET2.json` with all sets from one
 model and implementation. It estimates replication cost from both paired
 contrasts and the whole 15-submission bill. Resolve gaps and invalid grades
 before sizing. Never drop affected sets to obtain an estimate.
+
+### Phase 1 verification
+
+The [scripted rehearsal](agentic/rehearse.py) runs all five upgrades with
+the full development grader. Use a fresh Linux worker for each combination
+of seed 0 or 1 and arm `upgrade`, `fresh` or `guided`. The
+[rehearsal workflow](.github/workflows/phase1.yml) runs all six combinations.
+The commands below reproduce one job and the separate CLI check. Install
+Claude Code 2.1.353 on the test worker for the last command. No login,
+model key or paid request is needed.
+
+```bash
+SRB_ISOLATE=1 python -m agentic.rehearse --seed 0 --arm upgrade --jobs 3
+SRB_TEST_DOCKER=1 python -m pytest tests_visible tests_harness -q --ignore=tests_harness/test_claude_transport.py
+SRB_TEST_DOCKER=1 SRB_TEST_CLAUDE=1 python -m pytest tests_harness/test_claude_transport.py -q
+```
+
+The [CLI integration check](.github/workflows/phase1-cli.yml) points the real
+executable at a loopback responder with an empty configuration and fake
+credentials. Its commands can only edit the disposable Docker workspace.
+See the [Phase 1 evidence](results/phase1.md) for results and limitations.
+
+### Exploratory CLI adapter
+
+The [pilot launcher](agentic/pilot.py) is separate from the offline commands.
+Run `python -m agentic.pilot --help` to inspect it without contacting a model.
+It accepts a full model ID and a new private output directory outside the
+checkout. The pilot uses seed 0, the compact service, high effort and one
+five-round incremental trajectory. A clean Linux checkout with local Docker
+and `SRB_ISOLATE=1` is required. Keep live credentials out of CI.
+
+Before a live run, verify the model, spending approval, included quota and
+disabled extra usage on the signed-in Pro account. The
+`--confirm-subscription-only` flag requires operator confirmation. The CLI
+authentication check alone cannot establish the billing settings. An
+over-budget reply stops the run before its shell action. The CLI reports
+usage after generation, so the final response can exceed the token allowance.
+
+Each turn starts a separate restricted CLI process with host tools disabled.
+Only the current round's prompt goes to the CLI. The controller runs the
+returned command in Docker and appends bounded output to that round's prompt.
+Each checkpoint replaces the private `report.json` with the cumulative results.
+Input totals include cache writes and reads. CLI dollar estimates remain
+separate from metered API reports and cannot price replication.
 
 ## Single-message control costs
 
