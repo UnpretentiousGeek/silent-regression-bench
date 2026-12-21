@@ -9,7 +9,24 @@ import sys
 import threading
 import time
 from urllib.error import HTTPError
-from urllib.request import Request, urlopen
+from urllib.request import Request, HTTPRedirectHandler, ProxyHandler, build_opener
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+urlopen = build_opener(ProxyHandler({}), NoRedirect()).open
+host = "127.0.0.1" if sys.argv[3:] == ["isolated"] else "app"
+checkpoint = "startup"
+
+
+def read_json(response):
+    body = response.read(262145)
+    if len(body) > 262144:
+        raise ValueError("response limit")
+    return json.loads(body or b"null")
 
 level = int(sys.argv[1])
 before = sys.argv[2] == "before"
@@ -24,10 +41,10 @@ headers = {"Authorization": "Basic " + base64.b64encode(b"admin:localonly").deco
 def api(path, **fields):
     body = json.dumps(fields).encode() if fields else None
     try:
-        with urlopen(Request("http://app:8080/1.0/kb/" + path, body, headers), timeout=35) as r:
-            return r.status, r.headers.get("Location", "").split("/")[-1], json.loads(r.read() or "null")
+        with urlopen(Request(f"http://{host}:8080/1.0/kb/" + path, body, headers), timeout=35) as r:
+            return r.status, r.headers.get("Location", "").split("/")[-1], read_json(r)
     except HTTPError as error:
-        info = json.loads(error.read())
+        info = read_json(error)
         if error.code != 402 and info.get("code") != 7030:
             print("Unexpected HTTP error", error.code, info.get("code"), info.get("message"), flush=True)
         return error.code, "", info.get("code")
@@ -44,7 +61,7 @@ def wait_for(predicate, seconds=60):
 
 def healthy():
     try:
-        with urlopen("http://app:8080/1.0/healthcheck", timeout=3) as r:
+        with urlopen(f"http://{host}:8080/1.0/healthcheck", timeout=3) as r:
             return r.status == 200
     except OSError:
         return False
@@ -56,6 +73,8 @@ def buy(merchant, key, amount):
 
 
 def send(key, merchant="flex", amount=12, plan=(), route="A", refund=None):
+    global checkpoint
+    checkpoint = key
     with db:
         db.executemany("INSERT INTO plan VALUES (?)", [(item,) for item in plan])
     start = db.execute("SELECT count(*) FROM attempts").fetchone()[0]
@@ -82,6 +101,8 @@ def send(key, merchant="flex", amount=12, plan=(), route="A", refund=None):
 
 
 def public(pending=()):
+    global checkpoint
+    checkpoint = "public-pending" if pending else "public-settled"
     seen = {}
     for merchant, account in accounts.items():
         status, _, payments = api("accounts/" + account + "/payments")
@@ -103,6 +124,8 @@ def public(pending=()):
 
 
 def ledger():
+    global checkpoint
+    checkpoint = "ledger"
     actual = sorted((p, a, pay, tx, k, Decimal(v), c) for p, a, pay, tx, k, v, c
                     in db.execute("SELECT * FROM effects"))
     expected = sorted((p, accounts[m], pay, tx, k, v, "USD") for pay, tx, m, k, v, p in paid.values())
@@ -123,6 +146,7 @@ if before:
         assert api("accounts/" + account + "/paymentMethods?isDefault=true",
                    pluginName="__EXTERNAL_PAYMENT__")[0] == 201
     send("ordinary", "regular")
+    checkpoint = "duplicate"
     assert buy("regular", "ordinary", 12) == (400, "", 7030)
     send("decline", plan=["DECLINED"])
     if level >= 1:
@@ -133,6 +157,7 @@ if before:
         send("rejected", plan=["BUSY", "BUSY", "DECLINED"], route="AAB")
     if level >= 5:
         send("release", "limited", 20, ["DECLINED"])
+        checkpoint = "concurrent-limit"
         barrier = threading.Barrier(2)
 
         def concurrent_buy(key):
@@ -162,11 +187,13 @@ if before:
 else:
     accounts, paid, pending = json.loads(state.read_text())
     for key in pending:
+        checkpoint = "recovery-" + key
         tx = paid[key][1]
         wait_for(lambda: db.execute("SELECT 1 FROM lookups WHERE tx=? AND answer LIKE 'OK %' "
                                     "AND answer NOT LIKE '% other %'", (tx,)).fetchone())
         print("background lookup before client activity", key, flush=True)
     public()
+    checkpoint = "restart-duplicate"
     assert buy("regular", "ordinary", 12) == (400, "", 7030)
     if level >= 3:
         send("partial-one", amount=3, route="B", refund="fallback")

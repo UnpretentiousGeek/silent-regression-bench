@@ -35,6 +35,7 @@ Keep logs private. Use ordinary Python with assertions enabled.
 A failed process, missing trigger, incomplete observation or mismatched
 inventory requires investigation. Publish only the sanitized audit after
 checking successful exits. Never deploy agent submissions via this script.
+Use the [isolated submission controller](ISOLATION.md) for source snapshots.
 
 ## Responsibilities
 

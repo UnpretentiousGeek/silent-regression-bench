@@ -4,6 +4,7 @@ from pathlib import Path
 import selectors
 import socketserver
 import sqlite3
+import re
 
 db = sqlite3.connect("/tmp/provider")
 db.executescript("""
@@ -15,8 +16,13 @@ CREATE TABLE lookups(provider,tx,answer);
 
 
 class Endpoint(socketserver.StreamRequestHandler):
+    timeout = 3
+
     def handle(self):
-        action, account, payment, tx, kind, amount, currency = self.rfile.readline(512).decode().split()
+        line = self.rfile.readline(512)
+        if not re.fullmatch(rb"(SEND|LOOKUP)( [a-f0-9-]{36}){3} (PURCHASE|REFUND) [0-9]{1,14}(\.[0-9]{1,4})? USD\n", line):
+            return
+        action, account, payment, tx, kind, amount, currency = line.decode().split()
         provider = self.server.name
         data = (provider, account, payment, tx, kind, amount, currency)
         if action == "SEND":

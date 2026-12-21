@@ -16,7 +16,8 @@ def change(path, before, after):
 
 
 def export(src, dest, level):
-    subprocess.run(["bash", HERE.parent / "extract.sh", src, dest, "core"], check=True)
+    subprocess.run(["bash", HERE.parent / "extract.sh", src, dest, "core"],
+                   check=True, stdout=subprocess.DEVNULL)
     root = dest / ROOT
     output = root / "core/merchant"
     output.mkdir()
