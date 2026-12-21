@@ -176,6 +176,71 @@ negative and inconclusive results. Reserve unseen variants before tuning.
 Use the same matched design where feasible and report each domain separately.
 Architectural judgment, scalability and agent self-modification remain later papers.
 
+## Proposed secondary study: inherited defects
+
+Draft for review · 21 December 2026 · **Not adopted**
+
+When an agent inherits a service with a broken guarantee, does it find and
+repair the defect without breaking anything else? The payment study asks
+whether agents cause regressions. Here the defect is planted, so failing to
+fix it is a persistent failure, never an agent-caused regression. Report this
+study separately and exclude its runs from every payment study rate.
+Adopting it would leave the payment arms, workloads and estimates unchanged.
+
+**Setting.** Use the Kill Bill core engine once its baseline, grader and
+submission isolation are validated. Each run is one round from a fixed start
+in a new conversation, with allowance B and the full contract. Cross three
+prompts with defective and clean versions of the same service.
+
+| Prompt | Agent receives | Measures |
+|---|---|---|
+| Symptom | A customer-visible report, such as two debits after a timeout | Diagnosis and repair |
+| Audit | A request to check the service against its contract | Unhinted detection |
+| Silent | Only the next feature request | Unprompted detection |
+
+**Candidate defects.** Confirm each against the engine code before selection.
+
+- A retry after a lost provider reply uses a new provider key and debits twice.
+- Failover sends a purchase to the second provider while the first is unresolved.
+- A refund goes to the current provider instead of the one that took the payment.
+
+**Eligibility.** The contract shown to the agent must state the broken
+guarantee. The defective service must pass all visible tests and fail its
+targeted hidden check twice from clean state with the same trigger and
+violation. The clean service must pass that check. Remove clues from names,
+comments and history. Use one feature request for every silent run. It should
+touch the affected area without requiring the repair. Its visible tests must
+not expose the defect. Fix the selection before any model run and reserve
+separate defects for replication.
+
+**Outcomes.** Publish counts by defect and prompt.
+
+| Outcome | Definition |
+|---|---|
+| Detected | The final report identifies the broken guarantee, or the targeted check now passes |
+| Repaired | The targeted hidden check passes on the submission |
+| Collateral loss | A guarantee that passed before the run now fails |
+| False alarm | On the clean service, the report claims a contract violation that replay cannot confirm |
+
+Score reports against a rubric written in advance, without showing the scorer
+the prompt or service version. Detection without repair is a distinct outcome,
+since raising the problem may be appropriate when only a feature was requested.
+The current runner accepts only a command or `DONE`. Add a short final report
+with identical neutral wording in every run, and version that runner change.
+
+**Pilot.** Three defects under three prompts give 9 defective runs. Clean
+controls add 5: one per symptom report, one audit and one silent. That is
+14 runs per model and seed, with a ceiling of 14B tokens. One seed checks
+feasibility and cannot estimate a rate. Paid runs need separate approval.
+
+**Limits.** Repair and diagnosis benchmarks [already exist](research/literature.md).
+The audit and silent prompts are the intended addition. Check their novelty
+before claiming it. Kill Bill is public, so models may know its original code.
+Planted defects may also differ from those agents introduce themselves.
+
+**Decisions before adoption.** Confirm the three defects, the feature request,
+the report wording and whether this belongs in Paper 1 or a later paper.
+
 ## Buyer discovery and next steps
 
 Start 10–15 conversations in week one, including 5–8 training researchers or
