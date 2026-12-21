@@ -27,8 +27,14 @@ The [hosted recovery check](results/killbill.md#hosted-recovery-check--21-decemb
 passed two controls and two lost-reply restarts with four matching debits each.
 The [settlement controls](results/settlement.md) passed 63 scripted reference
 schedules. Five visibly passing regressions were detected three times each.
-The changes fit in two reporting files. Defer a live pilot until an upgrade
-exercises existing payment and recovery code. The [proposal](https://app.notion.com/p/43a4c62bd7fe812b8e1ae7527c88f4fb)
+The changes fit in two reporting files.
+
+The [core engine sequence](results/core-engine.md) passed the baseline,
+five cumulative hosted references and a repeat of round five. The final
+run reconciled six purchases and three refunds, including two lost replies.
+Before live evaluation, validate grading isolation for submitted builds
+and test the grader on incorrect engine implementations.
+The [proposal](https://app.notion.com/p/43a4c62bd7fe812b8e1ae7527c88f4fb)
 remains open. No production study or paid run has been approved.
 
 ## Grading revision 2

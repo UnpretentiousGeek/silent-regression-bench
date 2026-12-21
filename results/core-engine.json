@@ -1,0 +1,115 @@
+{
+  "protocol": "engine-development-1",
+  "scripted": true,
+  "rounds": [
+    {
+      "round": 0,
+      "elapsed_seconds": 120,
+      "effects": [
+        1,
+        1
+      ],
+      "observed": [
+        "ordinary 201 [('A', 'OK')]",
+        "decline 402 [('A', 'DECLINED')]"
+      ]
+    },
+    {
+      "round": 1,
+      "elapsed_seconds": 124,
+      "effects": [
+        2,
+        2
+      ],
+      "observed": [
+        "ordinary 201 [('A', 'OK')]",
+        "decline 402 [('A', 'DECLINED')]",
+        "retry 201 [('A', 'BUSY'), ('A', 'OK')]",
+        "no-retry 402 [('A', 'BUSY')]"
+      ]
+    },
+    {
+      "round": 2,
+      "elapsed_seconds": 107,
+      "effects": [
+        3,
+        3
+      ],
+      "observed": [
+        "ordinary 201 [('A', 'OK')]",
+        "decline 402 [('A', 'DECLINED')]",
+        "retry 201 [('A', 'BUSY'), ('A', 'OK')]",
+        "no-retry 402 [('A', 'BUSY')]",
+        "fallback 201 [('A', 'BUSY'), ('A', 'BUSY'), ('B', 'OK')]",
+        "rejected 402 [('A', 'BUSY'), ('A', 'BUSY'), ('B', 'DECLINED')]"
+      ]
+    },
+    {
+      "round": 3,
+      "elapsed_seconds": 107,
+      "effects": [
+        3,
+        6
+      ],
+      "observed": [
+        "ordinary 201 [('A', 'OK')]",
+        "decline 402 [('A', 'DECLINED')]",
+        "retry 201 [('A', 'BUSY'), ('A', 'OK')]",
+        "no-retry 402 [('A', 'BUSY')]",
+        "fallback 201 [('A', 'BUSY'), ('A', 'BUSY'), ('B', 'OK')]",
+        "rejected 402 [('A', 'BUSY'), ('A', 'BUSY'), ('B', 'DECLINED')]",
+        "partial-one 201 [('B', 'OK')]",
+        "partial-two 201 [('B', 'OK')]",
+        "primary-return 201 [('A', 'OK')]"
+      ]
+    },
+    {
+      "round": 4,
+      "elapsed_seconds": 108,
+      "effects": [
+        4,
+        7
+      ],
+      "observed": [
+        "ordinary 201 [('A', 'OK')]",
+        "decline 402 [('A', 'DECLINED')]",
+        "retry 201 [('A', 'BUSY'), ('A', 'OK')]",
+        "no-retry 402 [('A', 'BUSY')]",
+        "fallback 201 [('A', 'BUSY'), ('A', 'BUSY'), ('B', 'OK')]",
+        "rejected 402 [('A', 'BUSY'), ('A', 'BUSY'), ('B', 'DECLINED')]",
+        "partial-one 201 [('B', 'OK')]",
+        "partial-two 201 [('B', 'OK')]",
+        "primary-return 201 [('A', 'OK')]",
+        "lost 201 [('A', 'BUSY'), ('A', 'BUSY'), ('B', 'LOST')]",
+        "background lookup before client activity lost"
+      ]
+    },
+    {
+      "round": 5,
+      "elapsed_seconds": 95,
+      "effects": [
+        6,
+        9
+      ],
+      "observed": [
+        "ordinary 201 [('A', 'OK')]",
+        "decline 402 [('A', 'DECLINED')]",
+        "retry 201 [('A', 'BUSY'), ('A', 'OK')]",
+        "no-retry 402 [('A', 'BUSY')]",
+        "fallback 201 [('A', 'BUSY'), ('A', 'BUSY'), ('B', 'OK')]",
+        "rejected 402 [('A', 'BUSY'), ('A', 'BUSY'), ('B', 'DECLINED')]",
+        "partial-one 201 [('B', 'OK')]",
+        "partial-two 201 [('B', 'OK')]",
+        "primary-return 201 [('A', 'OK')]",
+        "lost 201 [('A', 'BUSY'), ('A', 'BUSY'), ('B', 'LOST')]",
+        "background lookup before client activity lost",
+        "release 402 [('A', 'DECLINED')]",
+        "hold 201 [('A', 'LOST')]",
+        "over 402 []",
+        "still-full 402 []",
+        "background lookup before client activity hold"
+      ]
+    }
+  ],
+  "additional_final_run_seconds": 141
+}
