@@ -32,8 +32,9 @@ The changes fit in two reporting files.
 The [core engine sequence](results/core-engine.md) passed the baseline,
 five cumulative hosted references and a repeat of round five. The final
 run reconciled six purchases and three refunds, including two lost replies.
-Before live evaluation, validate grading isolation for submitted builds
-and test the grader on incorrect engine implementations.
+The [hosted submission checks](results/engine-host.md) passed local isolation
+tests. The grader accepted 3/3 correct submissions and caught five scripted
+defects in 15/15 attempts. Live worker isolation remains unverified.
 The [proposal](https://app.notion.com/p/43a4c62bd7fe812b8e1ae7527c88f4fb)
 remains open. No production study or paid run has been approved.
 
