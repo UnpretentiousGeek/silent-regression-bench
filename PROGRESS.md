@@ -8,13 +8,15 @@ The new [development runner](agentic/run.py) accepts multi-file snapshots
 and runs commands and grading in separate containers. The nine-module
 baseline passed 12 visible tests and 34 development schedules. The
 [scripted demo](results/agentic_development.md) shows how a missing feature
-produces visible failures and a coverage gap. No live model results.
+produces visible failures and a coverage gap.
 
 [Phase 1 checks](results/phase1.md) cover the exploratory Claude CLI,
 isolated multi-file editing, failure inheritance and both scripted orders.
-No subscription quota was used for evaluation. The [next step](PLAN.md#execution-order)
-is one incremental exploration after confirming the model, available Pro
-quota and disabled extra billing. Keep this result separate from API sets.
+The [Phase 2 live exploration](results/phase2.md) observed five visible passes
+and no silent regressions in one incremental Opus 5.5 trajectory. All 344
+paired checks retained their previous passes. Review task difficulty and
+production realism before expanding the [study](PLAN.md#execution-order).
+The subscription exploration stays separate from metered API comparisons.
 
 ## Grading revision 2
 
