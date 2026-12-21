@@ -18,13 +18,14 @@ paired checks retained their previous passes. Review task difficulty and
 production realism before expanding the [study](PLAN.md#execution-order).
 The subscription exploration stays separate from metered API comparisons.
 
-## Next discussion
+## Kill Bill extraction · 21 December 2026
 
-Review the [Kill Bill proposal](https://app.notion.com/p/43a4c62bd7fe812b8e1ae7527c88f4fb)
-alongside the controlled benchmark. The proposal remains open. A first
-feasibility check would pin a release and test whether an independent
-provider ledger can detect duplicate charges after a lost response and
-worker restart. No production benchmark or metered run has been approved.
+The [production-derived feasibility check](results/killbill.md) retained all
+186 selected upstream payment tests on PostgreSQL in both exports. The
+[three-module core](production/killbill/EXTRACTION.md) keeps 676 Java files.
+Next, verify a standalone purchase and recovery against an independent
+simulated provider ledger. The [proposal](https://app.notion.com/p/43a4c62bd7fe812b8e1ae7527c88f4fb)
+remains open. No production study or paid run has been approved.
 
 ## Grading revision 2
 
