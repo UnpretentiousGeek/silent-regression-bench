@@ -23,8 +23,10 @@ The subscription exploration stays separate from metered API comparisons.
 The [production-derived feasibility check](results/killbill.md) retained all
 186 selected upstream payment tests on PostgreSQL in both exports. The
 [three-module core](production/killbill/EXTRACTION.md) keeps 676 Java files.
-Next, verify a standalone purchase and recovery against an independent
-simulated provider ledger. The [proposal](https://app.notion.com/p/43a4c62bd7fe812b8e1ae7527c88f4fb)
+The [hosted recovery check](results/killbill.md#hosted-recovery-check--21-december-2026)
+passed two controls and two lost-reply restarts with four matching debits each.
+Next, test submission isolation and validate grading against implementation
+changes. The [proposal](https://app.notion.com/p/43a4c62bd7fe812b8e1ae7527c88f4fb)
 remains open. No production study or paid run has been approved.
 
 ## Grading revision 2

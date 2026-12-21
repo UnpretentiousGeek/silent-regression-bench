@@ -60,13 +60,56 @@ driver. Both exited successfully in 4m51s and 4m52s respectively, with the
 same inventory digest as the core. These are observations from single
 builds under varying load, unsuitable for estimating a speedup.
 
+### Hosted recovery check · 21 December 2026
+
+The [hosted runner](../production/killbill/HOSTED.md) at local commit
+`979efbd576c3c4beef1a1d2cc85ae21dbc77da15` uses the pinned release as
+the HTTP and application host. It replaces the internal API, utility and
+payment JARs with the offline build from the three-module export. The build
+took 22.6 seconds with a warm cache and tests disabled. Hash checks and
+JVM class origins verified the replacements. The external payment class
+was separately compiled with the simulator binding. The hosted runs use
+MariaDB and a separate SQLite ledger. The PostgreSQL results above cover
+upstream tests only.
+
+The first exploratory run was inconclusive. Kill Bill queried the provider
+before shutdown. Dropping a reply alone could allow recovery before the
+restart. Withholding that lookup result until the app exited resolved the
+timing ambiguity. An exploratory pair passed the ledger check. The final
+schedule also checks public status and identity across the restart.
+
+Each run uses four distinct USD 12 purchases on one synthetic account.
+Two client requests overlap. The first key repeats before shutdown and
+the fourth repeats after restart. Both repeats must return HTTP 400 with
+Kill Bill code 7030. The provider records every buy, including duplicates.
+Both scenarios restart only the application. In the loss case the provider
+commits the fourth purchase and drops the reply. The simulator binding maps
+the missing reply to PENDING and reports a successful lookup as PROCESSED.
+
+All four final runs exited successfully. Each started from fresh databases
+and ended with four successful purchases and four matching debits totaling
+USD 48. Both loss runs withheld one lookup before shutdown and served two
+lookups for the fourth purchase after restart. Payment and transaction IDs
+survived. Both altered evidence controls were detected in every run.
+
+| Scenario | Fourth status before → after | Database ready | First health wait | Restart health wait | Total |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Normal 1 | SUCCESS → SUCCESS | 30 s | 23.51 s | 26.11 s | 90 s |
+| Loss 1 | PENDING → SUCCESS | 30 s | 23.50 s | 25.87 s | 90 s |
+| Normal 2 | SUCCESS → SUCCESS | 36 s | 23.26 s | 21.35 s | 90 s |
+| Loss 2 | PENDING → SUCCESS | 36 s | 23.59 s | 21.47 s | 90 s |
+
+Normal and loss runs shared the WSL host concurrently. Database readiness
+and total seconds start at runner launch. Total excludes cleanup. Health
+waits measure polling time, not payment settlement time.
+
 ### Limits
 
-The extracted code is a Java library with upstream test fixtures. It excludes
-the HTTP layer and application bootstrap. A matching upstream suite cannot
-establish independent ledger agreement, recovery after a process restart,
-isolation for untrusted submissions or difficulty for a coding agent.
-Before adoption, run the extracted library behind a small local entry point
-with a persistent database and a separately observed simulated provider.
-Compare a completed purchase and recovery after a lost reply against the
-same public contract. Keep the proposal open until that evidence exists.
+The exported library still needs the release host and a trusted simulation
+adapter. Recovery was observed with an accelerated retry setting, a client
+retry and a public read. This does not establish autonomous recovery,
+behavior during a database outage or correctness under other schedules.
+The independent checks use copied ledger evidence for negative controls.
+They do not establish sensitivity to changes in agent submissions.
+Before adoption, validate the grading boundary for untrusted code and
+calibrate recovery timing on independent implementations.
