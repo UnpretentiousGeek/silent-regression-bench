@@ -18,6 +18,14 @@ paired checks retained their previous passes. Review task difficulty and
 production realism before expanding the [study](PLAN.md#execution-order).
 The subscription exploration stays separate from metered API comparisons.
 
+## Next discussion
+
+Review the [Kill Bill proposal](https://app.notion.com/p/43a4c62bd7fe812b8e1ae7527c88f4fb)
+alongside the controlled benchmark. The proposal remains open. A first
+feasibility check would pin a release and test whether an independent
+provider ledger can detect duplicate charges after a lost response and
+worker restart. No production benchmark or metered run has been approved.
+
 ## Grading revision 2
 
 - [Two calibration controls](results/calibration_v2.json) passed all 34 charge
