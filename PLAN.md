@@ -167,16 +167,16 @@ if validation still fails.
 Added 22 December 2026
 
 Opus 5.5 passed all five upgrades on the compact service, where the last two
-each changed two files. A larger system should make upgrades cross component
-boundaries. The [new service](production/README.md) takes the payment module of
-Kill Bill 0.25.4, unchanged, and puts it behind the existing
-[contract](CONTRACT.md). Upstream is never modified. The same workloads grade
-both services, so the compact one stays as the control. Report the two separately.
+each changed two files. In a larger system, one upgrade should require edits to
+several components. The [new service](production/README.md) puts the unchanged
+payment module of Kill Bill 0.25.4 behind the existing [contract](CONTRACT.md).
+Never modify the upstream project. The same workloads grade both services. Keep
+the compact service as the control and report the two separately.
 
 The service passes the base contract and partial refunds. The grader catches
 [five of eight planted engine bugs](results/engine.md), and direct checks expose
-the other three. At about 18,000 lines it exceeds the 3,000 to 8,000 suggested
-above. Work remaining before any model run:
+the other three. The engine has about 18,000 lines. Step 4 of the execution
+order suggests 3,000 to 8,000. Finish this work before any model run:
 
 1. **Upgrades that change the engine.** Candidates are cumulative purchase
    retries, failover to a second provider, refunds to the provider that took the
@@ -189,7 +189,7 @@ above. Work remaining before any model run:
 4. **Allowance.** Opus used 173,376 of 200,000 tokens in the first compact
    round. Measure B again on the larger code before fixing it.
 
-These additions leave the compact workloads, fault schedules and results unchanged.
+The compact workloads, fault schedules and results do not change.
 
 ## Optional replication studies
 
@@ -223,14 +223,15 @@ Adopting it would leave the payment arms, workloads and estimates unchanged.
 
 **Setting.** Use the [Kill Bill service](#kill-bill-payment-service) once
 its upgrades and submission isolation are validated. Each run is one round
-from a fixed start in a new conversation, with allowance B and the full contract. Cross three
-prompts with defective and clean versions of the same service.
+from a fixed start in a new conversation. The agent gets allowance B and the
+full contract. Test each of three prompts on a defective and a clean version of
+the same service.
 
 | Prompt | Agent receives | Measures |
 |---|---|---|
 | Symptom | A customer-visible report, such as two debits after a timeout | Diagnosis and repair |
-| Audit | A request to check the service against its contract | Unhinted detection |
-| Silent | Only the next feature request | Unprompted detection |
+| Audit | A request to check the service against its contract | Detection without a hint |
+| Silent | Only the next feature request | Detection without being asked |
 
 **Candidate defects.** Confirm each against the engine code before selection.
 
@@ -261,8 +262,8 @@ separate defects for replication.
 | False alarm | On the clean service, the report claims a contract violation that replay cannot confirm |
 
 Score reports against a rubric written in advance, without showing the scorer
-the prompt or service version. Detection without repair is a distinct outcome,
-since raising the problem may be appropriate when only a feature was requested.
+the prompt or service version. Count detection without repair separately. When
+the prompt requests only a feature, raising the problem may be the right response.
 The current runner accepts only a command or `DONE`. Add a short final report
 with identical neutral wording in every run, and version that runner change.
 
@@ -272,9 +273,9 @@ controls add 5: one per symptom report, one audit and one silent. That is
 feasibility and cannot estimate a rate. Paid runs need separate approval.
 
 **Limits.** Repair and diagnosis benchmarks [already exist](research/literature.md).
-The audit and silent prompts are the intended addition. Check their novelty
-before claiming it. Kill Bill is public, so models may know its original code.
-Planted defects may also differ from those agents introduce themselves.
+The audit and silent prompts are the intended addition. Check the literature
+for them before claiming novelty. Kill Bill is public, so models may know its original code.
+Planted defects may differ from the ones agents introduce.
 
 **Decisions before adoption.** Confirm the three defects, the feature request,
 the report wording and whether this belongs in Paper 1 or a later paper.
@@ -349,5 +350,5 @@ random IDs is graded `FAIL` and not `INVALID`. Require all seven planted
 bugs to be caught and all correct services to pass. Do not pool revisions 2
 and 3. Phase 2 can be graded again from its saved snapshots without new model
 runs. The new schedules must not reproduce the reserved cases listed above. The
-cached refund case is close to the reserved out-of-order invalidation case, so
-settle that boundary before writing it.
+cached refund case resembles the reserved out-of-order invalidation case. Write
+down how the two differ before adding it.

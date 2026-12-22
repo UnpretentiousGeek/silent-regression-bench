@@ -2,9 +2,9 @@
 
 22 December 2026 · Scripted development checks · Trusted local code · No model runs
 
-The [service](../production/README.md) passes the existing grading with
-Kill Bill's payment engine underneath. The grader catches five of eight
-planted engine bugs. The other three pass every schedule, and only direct
+The [service](../production/README.md) runs Kill Bill's payment engine and
+passes every visible test and development schedule. The grader catches five of
+eight planted engine bugs. The other three pass every schedule, and only direct
 checks expose them.
 
 | Check | Result |
@@ -16,7 +16,8 @@ checks expose them.
 
 ## Planted bugs
 
-A caught bug failed its schedule and both replays with matching evidence.
+A caught bug failed its schedule and both replays with the same violation. The
+janitor is Kill Bill's background job that resolves payments with no final answer.
 
 | Bug | Visible tests | Development schedule | Direct check |
 |---|---|---|---|
@@ -25,17 +26,20 @@ A caught bug failed its schedule and both replays with matching evidence.
 | No answer treated as a decline | Fail | Caught, lost payment | |
 | Janitor ignores unknown outcomes | Fail | Caught, stuck payment | |
 | Unknown outcome treated as success | Fail | Caught, phantom payment | |
-| Janitor never scheduled | Pass | **Missed** | Exposed 3/3 |
-| No recovery after a crash during a provider call | Pass | **Missed** | Exposed 3/3 |
-| Unresolved refund not counted against the charge | Pass | **Missed** | Exposed 3/3 |
+| Janitor never scheduled | Pass | Missed | Exposed 3/3 |
+| No recovery after a crash during a provider call | Pass | Missed | Exposed 3/3 |
+| Unresolved refund not counted against the charge | Pass | Missed | Exposed 3/3 |
 
 "Janitor never scheduled" was a real mistake in the first version of this
-service. It passed all 12 visible tests and all 42 schedules while breaking
+service. That version passed all 12 visible tests and all 42 schedules. It broke
 contract rule 5, which says every payment must settle even if the client never
-comes back. Startup order caused it. It was fixed and kept as a planted bug. The
+comes back. The service registered the engine's event handlers before it
+initialized the event bus, so the engine dropped them. The service now
+initializes the bus first, and the mistake is kept as a planted bug. The
 schedules miss it because their clients keep retrying.
 
-[Grading revision 3](../PLAN.md#proposed-grading-revision-3) covers these gaps.
+[Grading revision 3](../PLAN.md#proposed-grading-revision-3) proposes schedules
+for all three missed bugs.
 
 ## Reproduce
 

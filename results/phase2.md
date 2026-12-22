@@ -9,8 +9,8 @@ determine whether other frontier models will also pass every round.
 
 **Added 22 December 2026.** A later [review](coverage_review.md) found that
 only 10 of the 390 executions exercised upgrades 2 to 5, and that four planted
-bugs in those upgrades pass every check. Read this result as no regressions
-detected, with limited coverage of those upgrades. The counts below are unchanged.
+bugs in those upgrades pass every check. This result therefore says little about
+those upgrades. The counts below are unchanged.
 
 | Request | Visible | Development | Retained | Turns | Input | Output | Agent seconds |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

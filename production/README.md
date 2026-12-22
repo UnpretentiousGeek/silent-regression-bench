@@ -9,16 +9,16 @@ contract and the first upgrade, partial refunds.
 
 | Path | Contents |
 |---|---|
-| [`engine/payment/`](engine/payment) | Extracted payment module, 18,254 lines of Java. Identical to upstream |
+| [`engine/payment/`](engine/payment) | The extracted payment module, 18,254 lines of Java, identical to upstream |
 | [`engine/host/`](engine/host/java/org/killbill/bench) | Our service around it, about 1,150 lines |
 | [`engine/pom.xml`](engine/pom.xml) | Other Kill Bill modules as pinned 0.25.4 libraries |
 | [`check.py`](check.py) | Builds the service and grades it |
-| [`controls.py`](controls.py) | Plants known bugs and confirms they are caught |
-| [`sequences.py`](sequences.py) | Runs failure sequences the schedules do not cover |
-| [`coverage_review.py`](coverage_review.py) | Reviews grading of upgrades 2 to 5 on the compact service |
+| [`controls.py`](controls.py) | Plants known bugs and reports which ones the grader catches |
+| [`sequences.py`](sequences.py) | Runs failure sequences that no schedule covers |
+| [`coverage_review.py`](coverage_review.py) | Tests how well grading covers upgrades 2 to 5 on the compact service |
 
-Kill Bill is Apache 2.0. Its [license](engine/LICENSE) and file headers are kept.
-Nothing is sent to the upstream project.
+Kill Bill is Apache 2.0. This copy keeps its [license](engine/LICENSE)
+and file headers. Nothing here is sent to the upstream project.
 
 ## Run it
 
@@ -34,15 +34,16 @@ python -m production.sequences             # failures the schedules miss
 These commands run trusted local code without isolation. Do not grade agent
 submissions with them. See the [results](../results/engine.md).
 
-## How a payment moves
+## How a payment is processed
 
 1. The HTTP layer stores the client's request before anything else runs.
 2. The engine opens a transaction, moves its state machine and calls the
    payment plugin.
 3. The plugin sends the request to the provider with a fixed key and stores
-   the answer. No answer leaves the transaction `UNKNOWN`.
-4. Webhooks, client retries and the engine's janitor all ask the plugin for
-   the outcome, and the engine applies it once.
+   the answer. If no answer arrives, the transaction stays `UNKNOWN`.
+4. A webhook, a client retry or the engine's janitor triggers a check for the
+   outcome. The janitor is Kill Bill's background job for unresolved payments.
+   The engine applies the outcome once.
 5. After a crash the service resubmits open work with the same provider key.
 
 Balances and statuses come from the engine's transactions. Accounts, queues,
@@ -51,9 +52,10 @@ stubbed. Storage is an H2 file database flushed on every commit.
 
 ## Limits
 
-- One process and one provider. No failover, currency conversion or authentication.
-- H2 instead of the MySQL or PostgreSQL that Kill Bill uses in production.
+- The service runs as one process with one provider. It has no failover,
+  currency conversion or authentication.
+- It stores data in H2. Kill Bill uses MySQL or PostgreSQL in production.
 - Amounts must be below 100,000,000 minor units, and every currency is
   treated as having two decimals.
 - Kill Bill is public, so a model may already know the original code.
-- The engine is about 18,000 lines. The plan suggested 3,000 to 8,000.
+- The engine has about 18,000 lines. The plan suggests 3,000 to 8,000.

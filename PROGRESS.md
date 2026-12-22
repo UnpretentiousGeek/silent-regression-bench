@@ -23,13 +23,13 @@ The subscription exploration stays separate from metered API comparisons.
 The [new service](production/README.md) runs the unchanged Kill Bill 0.25.4
 payment module behind the existing contract. It
 [passes](results/engine.md) 12 visible tests, 34 base schedules and 42 with
-partial refunds. Three of eight planted engine bugs pass those schedules and
-need direct checks. It is separate from the earlier local Kill Bill work, which
-used 0.24.22 and is not in this repository.
+partial refunds. Three of eight planted engine bugs pass those schedules, and
+only direct checks expose them. An earlier local version used Kill Bill 0.24.22
+and is not in this repository.
 
 A [coverage review](results/coverage_review.md) found four planted bugs in
-upgrades 2 to 5 that grading revision 2 misses. This limits what the Phase 2
-result shows.
+upgrades 2 to 5 that grading revision 2 misses. Only 10 of the 390 Phase 2
+executions exercised those upgrades.
 
 Next, build [engine-level upgrades](PLAN.md#kill-bill-payment-service),
 [grading revision 3](PLAN.md#proposed-grading-revision-3) and isolation for

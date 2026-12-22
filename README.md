@@ -96,8 +96,8 @@ separate from metered API reports and cannot price replication.
 ## Kill Bill payment service
 
 The [larger payment service](production/README.md) runs Kill Bill's payment
-engine behind the same contract and is graded by the same harness. It is
-in development and has had no model runs.
+engine behind the same contract. The same checker grades both services. The
+larger one is in development and no model has been run on it.
 
 ## Single-message control costs
 
