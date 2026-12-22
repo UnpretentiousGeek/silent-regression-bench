@@ -56,7 +56,8 @@ settings. A link in this guide does not grant access.
 3. **Prepare the replacement.** Pin the merged PLAN.md using GitHub's file
    permalink. Export that revision to PDF or verify a supplied PDF against it.
    Resolve relative links against the pinned repository revision. Inspect the
-   rendered pages for missing sections, clipped tables and broken links. Check
+   rendered pages for missing sections, clipped tables and broken links.
+   Capitalize the first letter of every word in PDF headings. Check
    title, date, scope, metrics and exclusions. Use `Silent-Regression-Benchmark.pdf`
    for the current HQ attachment. Keep generated PDFs out of Git.
 4. **Archive before replacing.** Download the original outgoing attachment

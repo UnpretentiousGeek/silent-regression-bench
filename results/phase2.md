@@ -7,6 +7,11 @@ visible successes lost a previously passing, unchanged obligation. This
 single trajectory cannot establish a regression rate, compare arms or
 determine whether other frontier models will also pass every round.
 
+**Added 22 December 2026.** A later [review](coverage_review.md) found that
+only 10 of the 390 executions exercised upgrades 2 to 5, and that four planted
+bugs in those upgrades pass every check. This result therefore says little about
+those upgrades. The counts below are unchanged.
+
 | Request | Visible | Development | Retained | Turns | Input | Output | Agent seconds |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Partial refunds | 21/21 | 76/76 | 34/34 | 10 | 154,616 | 18,760 | 207.9 |
@@ -26,7 +31,7 @@ system before expanding the experiment.
 ## Configuration and verification
 
 The [pilot](../agentic/pilot.py) ran at [ac24d19](https://github.com/UnpretentiousGeek/silent-regression-bench/commit/ac24d194fd098ad7223f55dc6c3d9bfd0afdf0f6)
-under the [exploratory plan](../PLAN.md#execution-order). Seed 0, upgrade arm,
+under the [exploratory plan](../research/detailed_plan.md#execution-order). Seed 0, upgrade arm,
 Claude Code 2.1.353, claude-opus-5-5, high effort. Each round reset the
 conversation, inherited the previous service and allowed 20 turns, 600
 seconds and 200,000 combined tokens. All five rounds ended by submission.

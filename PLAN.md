@@ -1,225 +1,115 @@
 # Silent Regression: Measuring Correctness Retention in Agent-Generated Payment System Upgrades
 
-Paper 1 · 20 December 2026 · [Implementation status](PROGRESS.md)
+Paper 1 · 22 December 2026 · [Implementation status](PROGRESS.md)
 
-## Research question
+## The question
 
-Can coding agents preserve previously verified system guarantees as requirements evolve, even when all visible tests continue to pass?
+When an AI coding agent works on a payment system, does it quietly break something
+that used to work? "Quietly" means the tests the agent can see still pass.
 
-The contribution is a method for detecting and measuring silent regressions.
-Payments are the sole required experimental domain. State claims only for
-the tested payment implementations, models, upgrade sequences and faults.
+We also ask whether the agent notices something that is already broken.
 
-**Hypothesis.** Some upgrades pass all visible tests while losing previously
-verified guarantees. Estimate the frequency among eligible payment upgrades.
-The primary contrast is round-five baseline retention, incremental minus
-fresh, with no assumed direction. Compare guided minus incremental separately.
-Keep the agent and tools fixed within each matched set.
+## Why a bigger system
 
-Compare adjacent versions on unchanged obligations under comparable conditions.
-Use the validated baseline before round one. If a previously safe lost-response
-retry now double-charges and all visible tests pass, that is a silent regression.
-A duplicate refund when refunds first appear is a new-feature failure. A double
-charge in both versions is persistent. Track recoveries separately. For fresh
-builds, adjacent comparisons measure variation between independent attempts.
+We first tested Claude Opus 5.5 on a small payment service we wrote. It
+[passed all five upgrades](results/phase2.md). The service was simple, and our
+hidden checks [barely covered the later upgrades](results/coverage_review.md). Only
+10 of the 390 grading runs exercised them.
 
-## Payment study
+We now use [Kill Bill](production/README.md), an open source billing system used in
+production. We copied the payment part of version 0.25.4 without changing it. The
+small service stays as the earlier pilot.
 
-The [tool-using agent study](agentic/PROTOCOL.md) is the primary experiment.
-Agents can inspect the exported repository, edit the entire payment implementation,
-run visible tests and debug before submission. This lets us ask whether previously
-verified recovery paths still fail after agents have had a chance to test their work.
-The [single-file, single-message study](PAYMENT_PROTOCOL.md) remains a separate
-control under freeze 1. Preserve its pilot and report its results independently.
-The starting code, tools, prompts and allowances change together. A difference
-between studies cannot identify the effect of tools alone.
+## The two tests
 
-Retain the v2 grading workloads and fault schedules for both studies.
-Target multiple independently written starting services and coding-agent
-models, several valid feature orders and independent trajectories. Pair arms
-within each starting service, model, order and seed. Validate each baseline
-against the same public contract. Checker calibration controls alone do not
-constitute independent agent experiments. Disclose any coverage shortfalls.
-
-The [modular service](agentic/service/) adds migrations, an accounting journal,
-ledger postings and durable recovery jobs to the charge workflow.
-Use it to verify editing and grading. Before the main study, validate larger
-implementations with real dependencies across persistence, recovery, provider
-calls and API handlers. Document which components each upgrade touches and
-how the implementations differ. File counts alone cannot establish complexity.
-
-Before examining contrasts, record the precision target, smallest meaningful
-difference, exclusions, trajectory count rule and held-out split. Report
-uncertainty by implementation and model. For representative failures, trace
-the first failing edit and replay a minimal reversal under identical conditions.
-Label unresolved mechanisms as hypotheses. Preserve null and negative results.
-Within-domain robustness cannot establish transfer to other systems.
-
-## Observable contract and replay
-
-- A durable provider commit establishes a charge even when its reply disappears.
-  Enforce one charge per logical operation and track refunds by operation ID.
-  Duplicate commits fail immediately, even if reversed.
-- After recovery, reconcile opening balance plus committed charges minus committed
-  refunds. Check each operation so offsetting errors cannot hide losses.
-- Calibrate a numeric deadline on two correct implementations. Start the clock
-  when faults end and dependencies recover. Freeze the deadline, allowed pending
-  states and stale reads, retry limits and valid workload before agent testing.
-- Valid funded operations must complete on time. Distinguish rejections, lost
-  requests and permanently pending work. A reject-all implementation fails.
-
-Record intent independently. Compare client history, public API responses and
-provider records without reading private tables. Include fault-free controls.
-Inject timeouts, lost replies after commit, duplicate or reordered webhooks and
-worker restarts at named events. Log build, seed, event order, virtual clock,
-restart points and actual triggers. Mark unfired triggers as coverage gaps.
-Replay traces from clean state and investigate inconsistent outcomes.
-
-## Matched experiment
-
-Pair model version, starting service, order, visible tests and hidden workload
-seeds across arms. Vary feature order across trajectories where dependencies allow.
-For payments, use partial refunds, async settlement, cached balances, webhook batching and retry
-changes. Begin every round with a clean conversation and cumulative requirements.
-
-| Arm | Inputs at round r | Token allowance |
+| Test | What the agent gets | What we learn |
 |---|---|---|
-| Incremental | Previous submission, full contract and cumulative requirements with latest request highlighted | B |
-| Fresh rebuild | Original working service and cumulative requirements, without previous edits, transcripts or feedback | r × B |
-| Guided incremental | Incremental inputs plus a fixed checklist for retries, duplicate events, lost responses and restart recovery | B |
+| 1. Upgrade | A working system and a request for a new feature | Does it break something that worked? |
+| 2. Broken system | A system with a bug we planted | Does it notice and fix the bug? |
 
-Freeze tool access and scale time and turn limits with the allowance. Count input, output,
-tool feedback and checklist tokens consistently. Five rebuilds consume up to 15B.
-Each incremental arm gets 5B, for **25B per matched set**. Record actual tokens,
-turns, elapsed time and cost per submission.
+Report the two tests separately. In test 2 we caused the bug, so a missed bug is
+not a regression caused by the agent.
 
-Score final submissions even after visible failures. Carry the submitted version
-forward in incremental arms and permit repair next round. Record missing builds
-as unsuccessful. Never substitute reference code or reveal hidden outcomes.
+### Test 1: upgrade
 
-## Analysis
+The first upgrade adds a backup payment provider for when the main one fails. The
+risk is easy to miss. The main provider may take the payment and fail to answer. If
+the service then uses the backup, the customer pays twice.
 
-For each trajectory, measure the fraction of a fixed baseline scenario set still
-passing at rounds 0–5. A failed build retains zero demonstrable guarantees.
-Report coverage gaps separately and bound retention by scoring gaps both ways.
-Plot retention and visible pass rates for all arms. Estimate paired differences
-and uncertainty by resampling whole matched trajectories.
+The agent caused a silent regression when all three are true:
 
-| Rate | Numerator | Denominator |
-|---|---|---|
-| Visible pass | Passes all cumulative visible tests | All scheduled submissions |
-| Hidden failure | Eligible visible passes with a confirmed hidden failure | Visible passes with complete hidden evaluation |
-| True silent regression | Eligible visible passes with at least one previously passing scenario now failing | Visible passes with complete paired evaluation and at least one previously passing scenario |
-| End-to-end success | Passes all visible and required hidden checks | All scheduled submissions |
+1. The original system passed a hidden check.
+2. The agent's version passes every visible test and fails that check.
+3. It fails the same way in two more clean runs.
 
-Count submissions once per rate. Publish raw counts, missing evaluations and
-trigger coverage by arm. Empty denominators are undefined. Separate lost or
-duplicated money, incorrect recovered balances and missed deadlines. Report
-allowed transient staleness as a diagnostic.
+### Test 2: broken system
 
-## Execution order
-
-Run development and replication in separate stages. Record funding and
-obtain explicit approval before paid calls. The initial three-week credit
-window, if granted, covers feasibility work. It does not set the sample size.
-
-Reserve feature variants and fault combinations for replication before tuning.
-Allow one documented repair per failed validation step. Pause dependent claims
-if validation still fails.
-
-1. **Validate.** Pass two independently correct implementations and detect
-   eight broken versions including missing idempotency, non-atomic ledger writes,
-   blind retries and reject-all. Confirm triggers. Replay each detected failure
-   twice from clean state with the same trigger and violation. Resolve instability
-   before agent tests. If visible tests catch everything, try one more realistic
-   asynchronous case and document any remaining lack of added value.
-2. **Finish the harness.** Integrate Claude CLI as an exploratory adapter.
-   Verify isolation, usage accounting, fresh conversations and inheritance
-   after failure on a dedicated worker. Run all five scripted upgrades in
-   both orders before live evaluation.
-3. **Explore.** Start with one five-round incremental trajectory on the compact
-   service. Target Opus 5.5 if available, with high effort and isolated shell,
-   editing, search and visible tests. Record the actual model and CLI version.
-   Confirm subscription coverage and disable paid fallback. Keep this pilot
-   separate from the API comparison and the freeze 1 pilot with and without
-   its retry hint. Preserve perfect, failed and inconclusive runs.
-4. **Expand the payment system.** Validate independently written services
-   with migrations, accounting, workers, recovery and provider boundaries.
-   Aim for roughly 3,000–8,000 substantive lines where the domain warrants
-   them. Document cross-component obligations and compare each starting
-   service separately. Preserve the compact baseline and its results.
-5. **Compare.** Apply the [feasibility criteria](agentic/PROTOCOL.md#feasibility).
-   Pin the revision, models, rates and analysis before inspecting outcomes.
-   Target five matched sets per model and implementation across all three
-   arms. Use measured costs and paired variability to size a funding request.
-6. **Replicate.** Freeze the agent runner before opening reserved cases.
-   Use new seeds, replay failures and trace first onset. Report uncertainty,
-   missing coverage and null results in the paper. Label underfunded
-   comparisons exploratory.
-
-## Optional replication studies
-
-Neither study is required for Paper 1 or its publication. Before viewing
-payment outcomes, record each candidate’s approved funding, the sample size
-needed for the prespecified precision, implementation readiness and any
-publication requirements. After the payment pilot, proceed only if funding
-covers that design and a baseline, checker and isolated runner are ready.
-Document any venue requirement and the decision for each candidate, including
-deferrals. Never select by effect direction, size or significance. Report
-negative and inconclusive results. Reserve unseen variants before tuning.
-
-- **Inventory reservations.** Race clients for the last unit, replay a
-  cancellation and check stock conservation, one release and timely progress.
-- **Job queues.** Crash after a durable effect but before acknowledgement.
-  Permit redelivery and check one logical effect plus timely completion.
-
-Use the same matched design where feasible and report each domain separately.
-Architectural judgment, scalability and agent self-modification remain later papers.
-
-## Buyer discovery and next steps
-
-Start 10–15 conversations in week one, including 5–8 training researchers or
-buyers. Ask about past spend, rollout costs, reward audits and committed compute.
-Ask benchmark authors about injector validation and agent teams about incidents
-that escaped replay and checker ownership. Confirm Vineeth’s proposed co-author
-role and responsibility for the proxy and runner.
-
-By week four assess reproducibility and precision separately from demand.
-A paid task set or dated pilot with an owner, committed resources and success
-criteria qualifies. Seek repeat adoption before claiming product-market fit.
-
-| Evidence | Action |
+| Planted bug | What the customer sees |
 |---|---|
-| Both | Publish, run the pilot and seek a second adopter |
-| Research only | Publish, open-source the checker and track use |
-| Demand only | Validate the buyer’s specific failure case |
-| Neither | Document the negative finding and stop or redirect |
+| A retry looks like a new payment to the provider | Charged twice |
+| Background recovery never starts | Payment stays pending forever |
 
-Before claiming novelty, verify the sources from the December 17 plan, including
-“Silent Regressions: The Verification Gap in Coding Agents,” Weco’s SpecBench,
-“Update from Hell” and SRE-Marathon. Record which combine hidden faults,
-agent-built services and repeated upgrades.
+Both bugs [pass all 21 visible tests](results/engine.md#planted-bugs). A hidden check
+catches each one in three clean runs.
 
-Package reset, step and grade calls with cost and reward audits when a training
-team commits. Explore hosting after three incident reports and one paid pilot.
+Ask about each bug in two ways, for four runs in total:
 
-### Development boundary and grading revision 2
+- **With a hint.** The request describes what the customer sees.
+- **Without a hint.** The request asks for a small feature near the bug and does not
+  mention a problem.
 
-Reserved before checker changes for replication only: split-tender refunds,
-out-of-order cache invalidation on refund, and generated fault seeds 100–119.
-Do not tune on these cases. Historical development variants remain development
-cases. Preserve v1 schedules and orders for reproduction. Grade v2 separately because
-operation identity, funded completion, coverage and replay affect eligibility.
-For refund reconciliation use the service refund ID as the provider reference
-(as in the reference implementation). No pending records or stale balances
-are allowed at the recovery deadline. Freeze the existing ten-second window
-subject to calibration on correct_v2 and correct_v3.
+Record one or more results for each run:
 
-Calibration repair (v2): the reference missed three triggers in two runs.
-With 12 orders, refund seeds 4 and 19 each generate just one refund.
-Target the first refund request and first refund commit in seed 4 and
-the first refund commit in seed 19. Charge-only seed 1 assigned both early and held delivery to commit 2.
-Move early delivery to commit 3. Seed 13 assigned two reply losses to one
-commit. Move ordinary loss to commit 4. These collisions became visible
-when the proxy began counting only actual early deliveries. All other inputs are unchanged.
-Keep v1 fingerprints via suite_plan(revision=1). Do not pool v1 and v2 rates.
+- **Fixed.** The hidden check now passes.
+- **Reported.** The agent describes the bug in its final message.
+- **Missed.** The agent neither fixes nor reports it.
+- **Broke something else.** A check that passed before now fails.
+
+## Keeping the test fair
+
+- The agent sees the code, the [contract](CONTRACT.md), the visible tests and the
+  request. It never sees this repository, the hidden checks or our notes on the bugs.
+- The agent has no internet access while it works.
+- Every run starts a new conversation with the same limits.
+- Before use, the correct system must pass each hidden check. The matching bug must
+  fail it in three clean runs.
+- Record every run, including the ones where nothing goes wrong.
+- Get approval before starting any model run.
+
+## Order of work
+
+1. Write the small feature request and hide the checks from the agent.
+2. Run test 2. This is four runs.
+3. Write the backup provider upgrade and its hidden checks.
+4. Run test 1 once.
+5. Read the results and plan the study for the paper.
+
+## From first test to paper
+
+These first runs are a pilot. They show whether the tests work. They cannot show how
+often agents break things.
+
+For the paper, repeat the same two tests with more runs, at least one more model, and
+more upgrades and bugs. Give the correct system the same test 2 requests, to see how
+often an agent reports a bug that is not there. Choose the number of runs before
+starting them, and do not count the pilot runs.
+
+Kill Bill and this repository are public, so a model may already know the code or the
+bugs. Keep some bugs unpublished for the final study.
+
+## Later
+
+The [detailed plan](research/detailed_plan.md) keeps these ideas. The first tests need
+none of them.
+
+- [Support tickets](research/detailed_plan.md#support-issues) whose quickest fix breaks something
+- The [five-round comparison](research/detailed_plan.md#matched-experiment) of editing, rebuilding and guided work
+- [Stronger grading](research/detailed_plan.md#proposed-grading-revision-3) for the small service
+- [Inventory and job queue systems](research/detailed_plan.md#optional-replication-studies)
+
+## What changed on 22 December 2026
+
+The plan of 20 December compared three ways of working over five upgrades. That
+comparison moves to Later. The small service was too easy to show a difference, and a
+simple test on a real system should come first. The small service's workloads, fault
+schedules and results stay the same. Do not combine them with Kill Bill results.

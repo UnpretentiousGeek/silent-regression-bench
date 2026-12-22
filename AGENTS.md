@@ -10,6 +10,8 @@ Before changing the research plan, study scope, experimental protocol or researc
 tracking, read the [research workflow](RESEARCH_WORKFLOW.md). Follow the steps
 for that change across GitHub, Notion and Google Drive, including verification.
 
+In PDFs, capitalize the first letter of every word in headings.
+
 ## Keep evaluation independent
 
 - Use the workspace exporter for subjects. Give live models only Request.prompt.

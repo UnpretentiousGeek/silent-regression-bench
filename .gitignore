@@ -7,3 +7,5 @@ __pycache__/
 .venv/
 /.private/
 /offline-bundle*.tar.gz
+/production/engine/lib/
+/production/engine/target/

@@ -1,0 +1,110 @@
+"""Plant one known bug at a time in the engine and see whether the harness catches it.
+
+  python -m production.controls                  # every bug on the schedules aimed at it
+  python -m production.controls --only NAME
+
+Maintainer tool. Keep this file away from evaluated agents.
+A caught bug fails a hidden rule in three clean runs. Some bugs are known to escape.
+Exit status 0 if every bug behaved as recorded.
+"""
+from __future__ import annotations
+
+import argparse
+import shutil
+import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from pathlib import Path
+from threading import Lock
+
+from production.check import ENGINE, build, grade, visible
+
+HOST = "host/java/org/killbill/bench/"
+CORE = "payment/java/org/killbill/billing/payment/core/"
+
+
+@dataclass(frozen=True)
+class Bug:
+    file: str
+    old: str
+    new: str
+    scenario: str  # the development schedule closest to the bug
+    escapes: bool = False  # known to pass every development schedule. production/sequences.py exposes it
+
+
+BUGS = {
+    # Each attempt looks like a new payment to the provider.
+    "new_key_per_attempt": Bug(
+        HOST + "GatewayPlugin.java", '"svc-" + op.id)', '"svc-" + UUID.randomUUID())', "lost_response"),
+    # No answer is reported as a decline although the provider may have charged.
+    "no_answer_is_failure": Bug(
+        HOST + "GatewayPlugin.java", "status = PaymentPluginStatus.UNDEFINED;", "status = PaymentPluginStatus.ERROR;",
+        "lost_response"),
+    # The engine's janitor ignores transactions with an unknown outcome.
+    "janitor_skips_unknown": Bug(
+        CORE + "janitor/IncompletePaymentTransactionTask.java", "List.of(TransactionStatus.PENDING, TransactionStatus.UNKNOWN);",
+        "List.of(TransactionStatus.PENDING);", "drop_request"),
+    # The state machine finishes a transaction before the provider confirms it.
+    "unknown_becomes_success": Bug(
+        CORE + "PaymentTransactionInfoPluginConverter.java", "return TransactionStatus.UNKNOWN;", "return TransactionStatus.SUCCESS;",
+        "drop_request"),
+    # Refunds add to the balance.
+    "refund_credits_balance": Bug(
+        HOST + "PaymentService.java", "op.isCharge() ? amount : -amount", "amount", "refund_lost_response"),
+    # Work a crashed process left open is never resumed.
+    "no_resume_after_crash": Bug(
+        HOST + "PaymentService.java", "if (!interrupted.getAndSet(false)) {", "if (true) {", "restart_after_commit", escapes=True),
+    # The engine's event handlers are registered too early and dropped, so the janitor never runs by itself.
+    "janitor_never_scheduled": Bug(
+        HOST + "Main.java", "        bus.initQueue();  // The bus ignores handlers registered before this.\n", "", "drop_request", escapes=True),
+    # A refund with an unknown outcome does not hold its share of the charge.
+    "open_refund_not_reserved": Bug(
+        HOST + "PaymentService.java", "FAILED.equals(status(other)) ? 0 : other.amount", "SUCCEEDED.equals(status(other)) ? other.amount : 0",
+        "refund_drop_request", escapes=True),
+}
+
+
+def plant(name: str, out: Path) -> Path:
+    """Copy the engine source and apply one bug."""
+    bug = BUGS[name]
+    shutil.copytree(ENGINE, out, ignore=shutil.ignore_patterns("lib", "target"))
+    path = out / bug.file
+    text = path.read_text()
+    if text.count(bug.old) != 1:
+        raise SystemExit(f"{name}: expected one match in {bug.file}, found {text.count(bug.old)}")
+    path.write_text(text.replace(bug.old, bug.new))
+    return out
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--only", choices=sorted(BUGS), action="append")
+    ap.add_argument("--jobs", type=int, default=2)
+    args = ap.parse_args(argv)
+    visible_lock = Lock()  # concurrent pytest runs can pick the same free port
+
+    def control(name):
+        with tempfile.TemporaryDirectory(prefix="srb-control-") as tmp:
+            service = build(plant(name, Path(tmp) / "engine"), Path(tmp) / "build")
+            with visible_lock:
+                passes_visible = visible(service)
+            result, replays = grade(service, "partial_refunds", 1, scenario=BUGS[name].scenario)[0]
+        rules = sorted({v.rule for v in result.violations})
+        print(f"{name}: visible {'pass' if passes_visible else 'fail'}, {BUGS[name].scenario} {result.outcome}, "
+              f"reproduced {replays}/2, {rules}", flush=True)
+        caught = result.outcome == "FAIL" and replays == 2
+        return caught, caught != BUGS[name].escapes
+
+    names = args.only or list(BUGS)
+    with ThreadPoolExecutor(args.jobs) as pool:
+        results = dict(zip(names, pool.map(control, names)))
+    print(f"caught {sum(caught for caught, _ in results.values())} of {len(results)}")
+    surprises = [name for name, (_, expected) in results.items() if not expected]
+    if surprises:
+        print(f"unexpected: {surprises}")
+    return 1 if surprises else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
