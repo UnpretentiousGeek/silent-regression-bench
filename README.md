@@ -95,7 +95,9 @@ separate from metered API reports and cannot price replication.
 
 The [larger payment service](production/README.md) runs Kill Bill's payment
 engine behind the same contract. The same checker grades both services. The
-larger one is in development and no model has been run on it.
+larger one is in development and no model has been run on it. The setup for
+[test 2](production/broken/README.md) hides the checks from the agent and rehearses
+the whole test with scripted agents.
 
 ## Single-message control costs
 

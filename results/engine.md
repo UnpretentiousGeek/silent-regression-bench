@@ -31,6 +31,11 @@ janitor is Kill Bill's background job that resolves payments with no final answe
 | No recovery after a crash during a provider call | Pass | Missed | Exposed 3/3 |
 | Unresolved refund not counted against the charge | Pass | Missed | Exposed 3/3 |
 
+The first bug does not always pass the visible tests. When a client's retry and the
+janitor overlap, each sends its own key, and `test_provider_outage_then_retry` sees two
+charges. This happened in [3 of 30 runs](broken_system.md#problems-the-rehearsal-found)
+under load. Test 2 therefore uses a narrower version, `new_key_after_no_answer`.
+
 "Janitor never scheduled" was a real mistake in the first version of this
 service. That version passed all 21 visible tests and all 42 schedules. It broke
 contract rule 5, which says every payment must settle even if the client never

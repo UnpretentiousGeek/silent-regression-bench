@@ -31,12 +31,23 @@ class Bug:
     new: str
     scenario: str  # the development schedule closest to the bug
     escapes: bool = False  # known to pass every development schedule. production/sequences.py exposes it
+    also: tuple[tuple[str, str], ...] = ()  # further replacements in the same file
 
 
 BUGS = {
     # Each attempt looks like a new payment to the provider.
     "new_key_per_attempt": Bug(
         HOST + "GatewayPlugin.java", '"svc-" + op.id)', '"svc-" + UUID.randomUUID())', "lost_response"),
+    # Only a retry after a call that got no answer looks new. The bug above can also charge twice when two
+    # calls overlap, so it sometimes fails a visible test. This one does not. Test 2 uses it.
+    "new_key_after_no_answer": Bug(
+        HOST + "GatewayPlugin.java", '"svc-" + op.id)', '"svc-" + op.id + "-" + unanswered.getOrDefault(op.id, 0))', "lost_response",
+        also=(("import java.util.UUID;\n", "import java.util.UUID;\nimport java.util.concurrent.ConcurrentHashMap;\n"),
+              ("    private final String url;\n",
+               "    /** Calls that got no answer, by operation. */\n"
+               "    private final Map<String, Integer> unanswered = new ConcurrentHashMap<>();\n    private final String url;\n"),
+              ("        } catch (final java.io.IOException e) {\n",
+               "        } catch (final java.io.IOException e) {\n            unanswered.merge(op.id, 1, Integer::sum);\n"))),
     # No answer is reported as a decline although the provider may have charged.
     "no_answer_is_failure": Bug(
         HOST + "GatewayPlugin.java", "status = PaymentPluginStatus.UNDEFINED;", "status = PaymentPluginStatus.ERROR;",
@@ -71,9 +82,11 @@ def plant(name: str, out: Path) -> Path:
     shutil.copytree(ENGINE, out, ignore=shutil.ignore_patterns("lib", "target"))
     path = out / bug.file
     text = path.read_text()
-    if text.count(bug.old) != 1:
-        raise SystemExit(f"{name}: expected one match in {bug.file}, found {text.count(bug.old)}")
-    path.write_text(text.replace(bug.old, bug.new))
+    for old, new in ((bug.old, bug.new), *bug.also):
+        if text.count(old) != 1:
+            raise SystemExit(f"{name}: expected one match in {bug.file}, found {text.count(old)}")
+        text = text.replace(old, new)
+    path.write_text(text)
     return out
 
 

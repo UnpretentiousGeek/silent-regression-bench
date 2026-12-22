@@ -24,9 +24,12 @@ The [plan](PLAN.md) now has two tests on Kill Bill. One asks for an upgrade. The
 other plants a bug.
 
 - **Ready.** The [Kill Bill service](production/README.md) [passes](results/engine.md)
-  21 visible tests and all 42 fault schedules. The two bugs for test 2 pass the visible
-  tests, and a hidden check catches each one.
-- **Next.** Write the small feature request and hide the checks from the agent.
+  21 visible tests and all 42 fault schedules.
+- **Test 2 is set up.** The [requests, hidden checks and offline workspace](production/broken/README.md)
+  work with [scripted agents](results/broken_system.md). The rehearsal found and fixed
+  three problems, including a planted bug that sometimes failed a visible test.
+- **Next.** Choose the model and its limits, add the command that starts a live run, and get
+  approval for the four runs of test 2.
 - **After that.** Write the backup provider upgrade and its hidden checks for test 1.
 
 No model has been run on Kill Bill, and no run has been approved. An earlier local
