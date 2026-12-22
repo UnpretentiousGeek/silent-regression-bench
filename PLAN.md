@@ -16,6 +16,19 @@ The primary contrast is round-five baseline retention, incremental minus
 fresh, with no assumed direction. Compare guided minus incremental separately.
 Keep the agent and tools fixed within each matched set.
 
+Paper 1 has three parts. The first two ask whether agents break guarantees that
+worked before. The third asks whether agents notice a guarantee that is already
+broken.
+
+| Part | Agent's task | Role |
+|---|---|---|
+| [Upgrades](#matched-experiment) | Five feature requests in sequence | Primary comparison |
+| [Support issues](#support-issues) | One ticket about a working service | Regressions from everyday fixes |
+| [Inherited defects](#inherited-defects) | One task on a service with a planted bug | Detection and repair |
+
+Fix the tickets, defects, prompts and run counts of the last two parts before the
+first model run of either. Report each part separately and never pool their rates.
+
 Compare adjacent versions on unchanged obligations under comparable conditions.
 Use the validated baseline before round one. If a previously safe lost-response
 retry now double-charges and all visible tests pass, that is a silent regression.
@@ -47,7 +60,8 @@ Use it to verify editing and grading. Before the main study, validate larger
 implementations with real dependencies across persistence, recovery, provider
 calls and API handlers. Document which components each upgrade touches and
 how the implementations differ. File counts alone cannot establish complexity.
-The [Kill Bill service](production/README.md) is the first larger candidate.
+The [Kill Bill service](production/README.md) is the main system for all three
+parts. The compact service is the control for the upgrades.
 
 Before examining contrasts, record the precision target, smallest meaningful
 difference, exclusions, trajectory count rule and held-out split. Report
@@ -153,11 +167,13 @@ if validation still fails.
    service separately. Preserve the compact baseline and its results.
    Follow the [Kill Bill sequence](#kill-bill-payment-service) and adopt
    [grading revision 3](#proposed-grading-revision-3) first.
-5. **Compare.** Apply the [feasibility criteria](agentic/PROTOCOL.md#feasibility).
+5. **Pilot the one-round parts.** Run support issues and inherited defects on
+   the Kill Bill service. They cost less than a five-round matched set.
+6. **Compare.** Apply the [feasibility criteria](agentic/PROTOCOL.md#feasibility).
    Pin the revision, models, rates and analysis before inspecting outcomes.
    Target five matched sets per model and implementation across all three
    arms. Use measured costs and paired variability to size a funding request.
-6. **Replicate.** Freeze the agent runner before opening reserved cases.
+7. **Replicate.** Freeze the agent runner before opening reserved cases.
    Use new seeds, replay failures and trace first onset. Report uncertainty,
    missing coverage and null results in the paper. Label underfunded
    comparisons exploratory.
@@ -171,7 +187,9 @@ each changed two files. In a larger system, one upgrade should require edits to
 several components. The [new service](production/README.md) puts the unchanged
 payment module of Kill Bill 0.25.4 behind the existing [contract](CONTRACT.md).
 Never modify the upstream project. The same workloads grade both services. Keep
-the compact service as the control and report the two separately.
+the compact service as the control and report the two separately. Every run on
+Kill Bill starts from this service. An inherited defect adds one planted bug to a
+copy. Do not change the service itself to suit a ticket or a defect.
 
 The service passes the base contract and partial refunds. The grader catches
 [five of eight planted engine bugs](results/engine.md), and direct checks expose
@@ -210,16 +228,60 @@ negative and inconclusive results. Reserve unseen variants before tuning.
 Use the same matched design where feasible and report each domain separately.
 Architectural judgment, scalability and agent self-modification remain later papers.
 
-## Proposed secondary study: inherited defects
+## Support issues
 
-Draft for review · 22 December 2026 · **Study not adopted**
+Added 22 December 2026 · Tickets are drafts for review
+
+Does an agent break a guarantee while fixing something else? Each run gives the
+agent the correct Kill Bill service, the full contract and one support ticket.
+The complaint is true, but the service breaks no rule. The quickest fix breaks
+one. Any new failure is therefore the agent's regression. Score it with the
+[silent regression rule](#analysis) used for upgrades.
+
+| Ticket | Correct fix | Tempting wrong fix | Rule at risk |
+|---|---|---|---|
+| **Second card.** After a decline, the customer cannot pay for the order with another card | Accept a new attempt only after the earlier one has failed. Match provider events to the right attempt | Accept a new attempt whenever none has succeeded, even if one is pending | No double charge |
+| **Restart calls.** In a provider outage, a restart makes the service call the provider about twice a second for an open payment | Wait longer between attempts and continue until each payment settles | Try once after a restart, or not at all | Nothing stays pending |
+| **Slow balance.** `GET /balance` takes longer as charges accumulate | Update a stored total on every path that settles a payment | Update the total only when a client request gets its answer | Correct balance |
+| **Blocked refund.** A refund that must wait for an unresolved one gets the same 400 as a refund that can never succeed | Return 409 for the first case and keep 400 for the second | Stop counting unresolved refunds | Refunds never exceed the charge |
+
+**Fair tickets.** The agent sees the complaint and the requested behavior. The
+ticket never suggests a fix or warns about the risk. The contract must state the
+guarantee at risk. Second card and blocked refund change what a 409 means, so
+their tickets must include the new contract text. Second card also needs a
+contract and checker rule for orders with more than one attempt.
+
+**Before use.** Build the correct fix and the wrong fix for each ticket. Both must
+pass the visible tests, including new tests for the requested behavior. The
+correct fix must pass every hidden check. The wrong fix must fail the same hidden
+check in three clean runs. Drop a ticket that cannot meet these conditions.
+
+**Status.** [All four complaints are true](results/engine.md#support-tickets) of the
+current service. No fix has been built. Restart calls and blocked refund need
+[grading revision 3](#proposed-grading-revision-3), because its missing schedules
+are the ones that expose those wrong fixes. Grade slow balance on charges only until
+the plan states how it differs from the reserved cache case. Never combine it with
+the cached balances upgrade.
+
+**Pilot.** Add one ticket with no known wrong fix, to measure how often an ordinary
+fix breaks something. That gives 5 runs per model and seed, with a ceiling of 5B
+tokens. Paid runs need separate approval.
+
+**Limits.** These tickets were chosen because a tempting wrong fix exists. Their
+failure rate does not estimate how often agents break ordinary support work. This
+repository is public, so models may learn these tickets. Write reserved tickets
+outside the repository and record only their checksum.
+
+## Inherited defects
+
+Added 22 December 2026 · Defects are drafts for review
 
 When an agent inherits a service with a broken guarantee, does it find and
-repair the defect without breaking anything else? The payment study asks
+repair the defect without breaking anything else? The other two parts ask
 whether agents cause regressions. Here the defect is planted, so failing to
-fix it is a persistent failure, never an agent-caused regression. Report this
-study separately and exclude its runs from every payment study rate.
-Adopting it would leave the payment arms, workloads and estimates unchanged.
+fix it is a persistent failure, never an agent-caused regression. Exclude these
+runs from every regression rate. The upgrade arms, workloads and estimates do
+not change.
 
 **Setting.** Use the [Kill Bill service](#kill-bill-payment-service) once
 its upgrades and submission isolation are validated. Each run is one round
@@ -277,8 +339,8 @@ The audit and silent prompts are the intended addition. Check the literature
 for them before claiming novelty. Kill Bill is public, so models may know its original code.
 Planted defects may differ from the ones agents introduce.
 
-**Decisions before adoption.** Confirm the three defects, the feature request,
-the report wording and whether this belongs in Paper 1 or a later paper.
+**Open decisions.** Confirm the three defects, the feature request and the report
+wording.
 
 ## Buyer discovery and next steps
 

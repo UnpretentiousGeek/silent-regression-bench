@@ -41,6 +41,21 @@ schedules miss it because their clients keep retrying.
 [Grading revision 3](../PLAN.md#proposed-grading-revision-3) proposes schedules
 for all three missed bugs.
 
+## Support tickets
+
+Each draft [support ticket](../PLAN.md#support-issues) must describe something the
+correct service does. One run confirmed all four complaints.
+
+| Ticket | Observed |
+|---|---|
+| Second card | After a 402, a new key gets 409 and the old key gets 422 |
+| Restart calls | 5 provider calls in 8 seconds before a restart, 17 after it |
+| Slow balance | Median of 11 ms with 50 charges, 69 ms with 500 |
+| Blocked refund | A blocked refund and an impossible refund both get 400 |
+
+The timings come from one shared machine and only show the direction. No fix has
+been built or graded for any ticket.
+
 ## Reproduce
 
 ```bash
@@ -48,6 +63,7 @@ python -m production.check --visible
 python -m production.check --task base
 python -m production.controls
 python -m production.sequences
+python -m production.tickets
 ```
 
 Checked with Java 21.0.13, Maven 3.9.11 and Kill Bill 0.25.4 on Linux with

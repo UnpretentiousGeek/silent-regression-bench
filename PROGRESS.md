@@ -31,10 +31,15 @@ A [coverage review](results/coverage_review.md) found four planted bugs in
 upgrades 2 to 5 that grading revision 2 misses. Only 10 of the 390 Phase 2
 executions exercised those upgrades.
 
-Next, build [engine-level upgrades](PLAN.md#kill-bill-payment-service),
-[grading revision 3](PLAN.md#proposed-grading-revision-3) and isolation for
-submissions. The [inherited defects study](PLAN.md#proposed-secondary-study-inherited-defects)
-is a draft. No metered run has been approved.
+The Kill Bill service is now the main system for Paper 1, and the compact
+service is the control. The plan adds [support issues](PLAN.md#support-issues)
+and [inherited defects](PLAN.md#inherited-defects) as separate parts. All four
+draft ticket complaints are [true of the service](results/engine.md#support-tickets).
+Their fixes have not been built.
+
+Next, build [grading revision 3](PLAN.md#proposed-grading-revision-3), the fixes for
+each ticket, [engine-level upgrades](PLAN.md#kill-bill-payment-service) and
+isolation for submissions. No metered run has been approved.
 
 ## Grading revision 2
 

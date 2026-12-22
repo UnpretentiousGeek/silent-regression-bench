@@ -15,6 +15,7 @@ contract and the first upgrade, partial refunds.
 | [`check.py`](check.py) | Builds the service and grades it |
 | [`controls.py`](controls.py) | Plants known bugs and reports which ones the grader catches |
 | [`sequences.py`](sequences.py) | Runs failure sequences that no schedule covers |
+| [`tickets.py`](tickets.py) | Checks that each draft support ticket describes real behavior |
 | [`coverage_review.py`](coverage_review.py) | Tests how well grading covers upgrades 2 to 5 on the compact service |
 
 Kill Bill is Apache 2.0. This copy keeps its [license](engine/LICENSE)
@@ -29,6 +30,7 @@ python -m production.check --visible       # visible tests and 42 schedules
 python -m production.check --task base     # 34 charge schedules
 python -m production.controls              # planted bugs
 python -m production.sequences             # failures the schedules miss
+python -m production.tickets               # complaints in the draft support tickets
 ```
 
 These commands run trusted local code without isolation. Do not grade agent
