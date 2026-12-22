@@ -28,8 +28,9 @@ other plants a bug.
 - **Test 2 is set up.** The [requests, hidden checks and offline workspace](production/broken/README.md)
   work with [scripted agents](results/broken_system.md). The rehearsal found and fixed
   three problems, including a planted bug that sometimes failed a visible test.
-- **Next.** Choose the model and its limits, add the command that starts a live run, and get
-  approval for the four runs of test 2.
+- **The live command is ready.** It is [set to Opus 5.5](production/broken/README.md#live-runs)
+  with limits for each run, and tested with a fake model only.
+- **Next.** Get approval for the four runs of test 2.
 - **After that.** Write the backup provider upgrade and its hidden checks for test 1.
 
 No model has been run on Kill Bill, and no run has been approved. An earlier local

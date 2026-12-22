@@ -18,6 +18,7 @@ contract and the first upgrade, partial refunds.
 | [`tickets.py`](tickets.py) | Checks that each draft support ticket describes real behavior |
 | [`broken/`](broken/README.md) | Test 2: the requests, the feature's tests and how runs are graded |
 | [`broken.py`](broken.py) | Runs test 2 with scripted agents |
+| [`live.py`](live.py) | Runs test 2 with a real model, after approval |
 | [`workspace.py`](workspace.py) | Builds the folder an agent sees and the offline container it works in |
 | [`sandbox.py`](sandbox.py) | Compiles and runs submitted code in offline containers |
 | [`image.sh`](image.sh) | Builds the offline image with Java, Python and the pinned libraries |

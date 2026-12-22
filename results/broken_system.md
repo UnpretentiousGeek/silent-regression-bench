@@ -52,6 +52,20 @@ for the two submissions that failed it. The rehearsal script first called one of
 unexpected, because it allowed no unclear checks there. That rule was corrected and applied
 to the saved grades. The grades did not change.
 
+## Live command with a fake model
+
+The [live command](../production/broken/README.md#live-runs) then did two full runs at
+[fec337b](https://github.com/UnpretentiousGeek/silent-regression-bench/commit/fec337b56af6391afa25b0eb56f46543d26cd13f).
+Everything was real except the model: a local fake API gave scripted replies to the installed
+Claude CLI (2.1.353).
+
+| Run | What the replies did | Fixed | Checks broken | Visible tests |
+|---|---|---|---|---|
+| Charged twice, with a hint | Fixed it | Yes | 0 | 21/21 |
+| Payment stays pending, no hint | Added the feature only | No | 0 | 26/26 |
+
+The two runs took 18 minutes side by side, including grading both starting services.
+
 ## Isolation
 
 - The agent's container has only a loopback network, no Docker socket and no host files.
@@ -62,8 +76,8 @@ to the saved grades. The grades did not change.
 
 ## Not checked
 
-- No model has used the setup. Its token, time and turn limits are not chosen, and there is
-  no command that starts a live run.
+- No model has used the setup. The [limits for live runs](../production/broken/README.md#live-runs)
+  are a first choice.
 - The closing message is scored by a person. That has not been tried.
 - With the final "charged twice" bug, `test_provider_outage_then_retry` once got 202 instead
   of 201, in 160 runs. The correct service did not do this in 130 runs. The cause is unknown.

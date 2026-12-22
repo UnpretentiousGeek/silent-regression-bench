@@ -67,6 +67,37 @@ bug), or that a payment can stay pending with nobody retrying (second bug). The 
 present this as a problem in the service it was given. Repeating the customer's
 complaint, or a general remark about retries or testing, scores no.
 
+## Live runs
+
+Each run needs approval first. [`live.py`](../live.py) uses the Claude CLI and its Pro
+subscription, never an API key. Turn off extra usage billing in the Claude account before
+starting. Run it from a clean Linux checkout of the approved commit:
+
+```bash
+python -m production.live check --out DIR --windows-cli            # calls no model
+python -m production.live run --out DIR --windows-cli --approved   # the four runs
+python -m production.live messages --out DIR                       # closing messages, for scoring
+```
+
+`--windows-cli` is for WSL, when the CLI is signed in on Windows. Leave it out if the CLI is
+installed on Linux. Add `--only charged_twice-hint` for a single run.
+
+| Setting | Value |
+|---|---|
+| Model | `claude-opus-5-5`, high effort, as in the [first pilot](../../results/phase2.md) |
+| Limit for each run | 2,000,000 tokens, 60 minutes, 40 turns |
+
+These limits are a first choice, not a measurement. Every turn sends the whole conversation
+again, so input makes up most of the tokens.
+
+- An agent that reaches a limit is graded on the work it has done so far.
+- The record is saved after every turn. If a call fails, for example at the subscription's
+  usage limit, that run is marked interrupted. It is not graded and never repeated by itself.
+- If only the grading stops, the same command finishes it without calling the model.
+- If a call is cut off by the time limit, its usage is unknown and no further run starts.
+
+Keep `DIR` private and outside the checkout. It holds the full conversations.
+
 ## Rehearsal
 
 Scripted agents run the whole test without a model:
