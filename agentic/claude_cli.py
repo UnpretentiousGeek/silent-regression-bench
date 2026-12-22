@@ -46,14 +46,18 @@ def parse_result(data, model):
     return Reply(data["result"], inputs, tokens["output_tokens"], cost), tokens
 
 
+SYSTEM = "Respond with one shell script for the isolated editor or DONE."
+
+
 class ClaudeCLI:
-    def __init__(self, model):
+    def __init__(self, model, system=SYSTEM):
         if not model.startswith("claude-") or not model.replace("-", "").isalnum():
             raise ValueError("Specify the full model ID")
         self.binary = shutil.which("claude")
         if not self.binary:
             raise RuntimeError("Install Claude Code on the Linux controller")
         self.model = model
+        self.system = system
         self.version = invoke([self.binary, "--version"])
         help_text = invoke([self.binary, "--help"])
         for flag in ("--restricted", "--tools", "--strict-mcp-config", "--no-session-persistence",
@@ -63,20 +67,22 @@ class ClaudeCLI:
         self.turns = []
         self.blocked = False
 
+    def check_subscription(self, seconds=15):
+        status = json.loads(invoke([self.binary, "auth", "status", "--json"], seconds=seconds))
+        if (status.get("loggedIn") is not True or status.get("authMethod") != "claude.ai"
+                or status.get("subscriptionType") != "pro" or status.get("apiProvider") != "firstParty"):
+            raise RuntimeError("Claude Pro subscription authentication required")
+
     def __call__(self, request):
         if self.blocked:
             raise RuntimeError("Reconcile the previous CLI request")
         self.blocked = True
         deadline = time.monotonic() + request.seconds
-        status = json.loads(invoke([self.binary, "auth", "status", "--json"],
-                                   seconds=min(15, request.seconds)))
-        if (status.get("loggedIn") is not True or status.get("authMethod") != "claude.ai"
-                or status.get("subscriptionType") != "pro" or status.get("apiProvider") != "firstParty"):
-            raise RuntimeError("Claude Pro subscription authentication required")
+        self.check_subscription(min(15, request.seconds))
         args = [self.binary, "--print", "--output-format", "json", "--model", self.model,
                 "--effort", "high", "--restricted", "--strict-mcp-config", "--tools", "",
                 "--no-session-persistence", "--disable-slash-commands", "--no-chrome",
-                "--system-prompt", "Respond with one shell script for the isolated editor or DONE."]
+                "--system-prompt", self.system]
         seconds = deadline - time.monotonic()
         if seconds <= 0:
             raise TimeoutError("No time left after authentication")

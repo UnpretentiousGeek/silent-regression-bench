@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import subprocess
 import sys
 import tempfile
 import time
@@ -34,6 +35,7 @@ from scripts.validate_week1 import visible_tests
 HERE = Path(__file__).parent / "broken"
 FEATURE = "provider_attempts"
 FEATURE_TESTS = (HERE / "tests" / "test_provider_attempts.py",)
+RESERVE = 32_000  # tokens kept back for one reply, so the last call stays inside the allowance
 START_RUNS = 5  # clean passes the starting service needs before a check can count as broken
 CHARGES, SCHEDULES, SEQUENCE = "charges:", "schedule:", "sequence:"
 
@@ -89,21 +91,29 @@ def finished(text: str) -> str | None:
 
 
 def work(agent: Callable[[Request], Reply], files: dict[str, str], text: str, extra: tuple[Path, ...], budget: Budget,
-         record: dict, seed: int = 0) -> dict[str, str]:
-    """One round in a new conversation. Fills record as it goes, so an interrupted run keeps its evidence."""
+         record: dict, checkpoint: Callable[[], None] = lambda: None) -> dict[str, str]:
+    """One round in a new conversation. Fills record as it goes, so an interrupted run keeps its evidence.
+
+    Running out of turns, tokens or time submits the work so far.
+    """
     prompt = INSTRUCTIONS
     record.update(budget=asdict(budget), prompt=digest(prompt), start=digest(validate(files)), turns=[], input_tokens=0,
-                  output_tokens=0, cost_usd=0.0, message=None, stop="turns")
+                  output_tokens=0, cost_usd=0.0, usage_complete=True, message=None, stop="turns")
     begun = time.monotonic()
     deadline = begun + budget.seconds
     with editor(workspace(files, text, extra)) as (shell, snapshot):
         for _ in range(budget.turns):
             remaining = budget.tokens - record["input_tokens"] - record["output_tokens"]
             seconds = deadline - time.monotonic()
-            if remaining <= 0 or seconds <= 0:
-                record["stop"] = "tokens" if remaining <= 0 else "time"
+            short = estimate(prompt) + RESERVE > remaining
+            if short or seconds <= 0:
+                record["stop"] = "tokens" if short else "time"
                 break
-            reply = agent(Request((), "", prompt, remaining, seed, seconds=seconds))
+            try:
+                reply = agent(Request((), "", prompt, remaining, 0, seconds=seconds))
+            except (subprocess.TimeoutExpired, TimeoutError):
+                record.update(stop="time", usage_complete=False)  # the model may have used tokens we cannot see
+                break
             used = (reply.input_tokens, reply.output_tokens)
             if (any(type(n) is not int or n < 0 for n in used) or reply.cost_usd is None
                     or not math.isfinite(reply.cost_usd) or reply.cost_usd < 0):
@@ -115,6 +125,7 @@ def work(agent: Callable[[Request], Reply], files: dict[str, str], text: str, ex
             record["cost_usd"] += reply.cost_usd
             if sum(used) > remaining:
                 raise ValueError("Usage above the allowance. Reconcile before resuming.")
+            checkpoint()
             record["message"] = finished(reply.source)
             if record["message"] is not None:
                 record["stop"] = "submitted"
@@ -124,6 +135,7 @@ def work(agent: Callable[[Request], Reply], files: dict[str, str], text: str, ex
                 record["stop"] = "time"
                 break
             turn["output"] = shell(reply.source, seconds)
+            checkpoint()
             prompt += f"\nCommand:\n{reply.source}\nOutput:\n{turn['output']}\nNext command or DONE:\n"
         result = snapshot()
     record.update(seconds=time.monotonic() - begun, end=digest(validate(result)))
@@ -310,7 +322,7 @@ def save(out: Path, name: str, data: dict) -> None:
 def identity(files: dict[str, str]) -> dict:
     """What a saved grade depends on: the source, the image and the code that grades it."""
     graders = sorted(path for folder in ("harness", "production", "provider", "tests_visible", "tasks/partial_refunds")
-                     for path in (ROOT / folder).rglob("*.py"))
+                     for path in (ROOT / folder).rglob("*.py") if path.name != "live.py")
     code = digest("".join(path.relative_to(ROOT).as_posix() + path.read_text(encoding="utf8") for path in graders))
     return dict(image=sandbox.image_id(), source=digest(validate(files)), graders=code)
 

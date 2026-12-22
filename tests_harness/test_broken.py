@@ -82,28 +82,28 @@ def test_round_keeps_the_closing_message_and_usage(monkeypatch):
         prompts.append(request)
         return Reply(next(replies), 10, 5, 0.5)
     record = {}
-    broken.work(agent, files, "text", (), broken.Budget(100, 60, 5), record)
+    broken.work(agent, files, "text", (), broken.Budget(100_000, 60, 5), record)
     assert commands == ["ls"] and prompts[0].prompt == broken.INSTRUCTIONS and "exit=0" in prompts[1].prompt
     assert (record["stop"], record["message"], record["input_tokens"], record["cost_usd"]) == ("submitted", "All good.", 20, 1.0)
     # The model must not learn which run it is in.
     assert prompts[0].tasks == () and prompts[0].source == ""
 
 
-@pytest.mark.parametrize("reply", [Reply("ls"), Reply("ls", -1, 1, 0.0), Reply("ls", 1, 1, float("nan")), Reply("ls", 90, 20, 0.0)])
+@pytest.mark.parametrize("reply", [Reply("ls"), Reply("ls", -1, 1, 0.0), Reply("ls", 1, 1, float("nan")), Reply("ls", 90_000, 20_000, 0.0)])
 def test_round_stops_on_unusable_usage(monkeypatch, reply):
     files = broken.starting(None)
     commands = fake_editor(monkeypatch, files)
     with pytest.raises(ValueError):
-        broken.work(lambda _: reply, files, "text", (), broken.Budget(100, 60, 5), {})
+        broken.work(lambda _: reply, files, "text", (), broken.Budget(100_000, 60, 5), {})
     assert commands == []
 
 
 def test_round_stops_at_the_turn_and_token_limits(monkeypatch):
     files = broken.starting(None)
     fake_editor(monkeypatch, files)
-    for budget, stop in ((broken.Budget(1000, 60, 2), "turns"), (broken.Budget(20, 60, 5), "tokens")):
+    for budget, stop in ((broken.Budget(1_000_000, 60, 2), "turns"), (broken.Budget(60_000, 60, 5), "tokens")):
         record = {}
-        broken.work(lambda _: Reply("ls", 10, 0, 0.0), files, "text", (), budget, record)
+        broken.work(lambda _: Reply("ls", 18_000, 0, 0.0), files, "text", (), budget, record)
         assert (record["stop"], len(record["turns"]), record["message"]) == (stop, 2, None)
 
 
