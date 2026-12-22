@@ -78,7 +78,7 @@ in [freeze 1](../PAYMENT_PROTOCOL.md). Compare unchanged obligations across
 adjacent rounds. A silent regression requires a visible pass, prior pass and
 confirmed failure. Report incomplete pairs and missing triggers separately.
 
-Use the [four rates](../PLAN.md#analysis) and the
+Use the [four rates](../research/detailed_plan.md#analysis) and the
 [prespecified estimator](../PAYMENT_PROTOCOL.md#analysis-before-outcomes)
 within each model and implementation. Resample whole matched sets. Size
 replication from the larger standard deviation of the two paired round-five

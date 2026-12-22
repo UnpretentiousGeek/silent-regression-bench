@@ -2,7 +2,7 @@
 
 ## Tool-using agents · 20 December 2026
 
-The [Paper 1 plan](PLAN.md#payment-study) makes tool-using agents primary.
+The [five-round design](research/detailed_plan.md#payment-study) makes tool-using agents primary.
 The [original freeze](PAYMENT_PROTOCOL.md) remains a separate control.
 The new [development runner](agentic/run.py) accepts multi-file snapshots
 and runs commands and grading in separate containers. The nine-module
@@ -15,38 +15,33 @@ isolated multi-file editing, failure inheritance and both scripted orders.
 The [Phase 2 live exploration](results/phase2.md) observed five visible passes
 and no silent regressions in one incremental Opus 5.5 trajectory. All 344
 paired checks retained their previous passes. Review task difficulty and
-production realism before expanding the [study](PLAN.md#execution-order).
+production realism before expanding the [study](research/detailed_plan.md#execution-order).
 The subscription exploration stays separate from metered API comparisons.
 
-## Kill Bill service · 22 December 2026
+## Kill Bill tests · 22 December 2026
 
-The [new service](production/README.md) runs the unchanged Kill Bill 0.25.4
-payment module behind the existing contract. It
-[passes](results/engine.md) 12 visible tests, 34 base schedules and 42 with
-partial refunds. Three of eight planted engine bugs pass those schedules, and
-only direct checks expose them. An earlier local version used Kill Bill 0.24.22
-and is not in this repository.
+The [plan](PLAN.md) now has two tests on Kill Bill. One asks for an upgrade. The
+other plants a bug.
 
-A [coverage review](results/coverage_review.md) found four planted bugs in
-upgrades 2 to 5 that grading revision 2 misses. Only 10 of the 390 Phase 2
-executions exercised those upgrades.
+- **Ready.** The [Kill Bill service](production/README.md) [passes](results/engine.md)
+  21 visible tests and all 42 fault schedules. The two bugs for test 2 pass the visible
+  tests, and a hidden check catches each one.
+- **Next.** Write the small feature request and hide the checks from the agent.
+- **After that.** Write the backup provider upgrade and its hidden checks for test 1.
 
-The Kill Bill service is now the main system for Paper 1, and the compact
-service is the control. The plan adds [support issues](PLAN.md#support-issues)
-and [inherited defects](PLAN.md#inherited-defects) as separate parts. All four
-draft ticket complaints are [true of the service](results/engine.md#support-tickets).
-Their fixes have not been built.
+No model has been run on Kill Bill, and no run has been approved. An earlier local
+version used Kill Bill 0.24.22 and is not part of this plan.
 
-Next, build [grading revision 3](PLAN.md#proposed-grading-revision-3), the fixes for
-each ticket, [engine-level upgrades](PLAN.md#kill-bill-payment-service) and
-isolation for submissions. No metered run has been approved.
+A [coverage review](results/coverage_review.md) found four planted bugs in the small
+service that its hidden checks miss. The [detailed plan](research/detailed_plan.md) keeps the fixes and other
+ideas for later.
 
 ## Grading revision 2
 
 - [Two calibration controls](results/calibration_v2.json) passed all 34 charge
   schedules each. The slowest observed settlement was 1.37 seconds against
   the 10-second window. The base service passed 34/34 and the partial refund
-  reference passed 42/42. See [schedule changes](PLAN.md#development-boundary-and-grading-revision-2).
+  reference passed 42/42. See [schedule changes](research/detailed_plan.md#development-boundary-and-grading-revision-2).
 - [Targeted validation](results/targeted_v2.md) reproduced each historical
   mutant's expected failure twice from clean state. Nine escaped visible
   tests. The reject-all fixture and equal-amount refund identity checks are

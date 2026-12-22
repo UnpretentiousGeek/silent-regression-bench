@@ -31,7 +31,7 @@ system before expanding the experiment.
 ## Configuration and verification
 
 The [pilot](../agentic/pilot.py) ran at [ac24d19](https://github.com/UnpretentiousGeek/silent-regression-bench/commit/ac24d194fd098ad7223f55dc6c3d9bfd0afdf0f6)
-under the [exploratory plan](../PLAN.md#execution-order). Seed 0, upgrade arm,
+under the [exploratory plan](../research/detailed_plan.md#execution-order). Seed 0, upgrade arm,
 Claude Code 2.1.353, claude-opus-5-5, high effort. Each round reset the
 conversation, inherited the previous service and allowed 20 turns, 600
 seconds and 200,000 combined tokens. All five rounds ended by submission.

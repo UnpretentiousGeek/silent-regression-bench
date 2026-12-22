@@ -4,20 +4,18 @@
 
 Can coding agents preserve previously verified system guarantees as requirements evolve, even when all visible tests continue to pass?
 
-Paper 1 evaluates a method for detecting silent regressions in payment service
-upgrades. [Payments](PLAN.md#payment-study) are the sole required domain.
-Inventory and job queues are [optional studies](PLAN.md#optional-replication-studies).
-No cross-domain conclusions follow from the payment study alone.
+Paper 1 runs two tests on a payment system built from Kill Bill. The first gives an
+agent a working system and asks for a new feature. The second gives it a system with
+a planted bug. The [plan](PLAN.md) explains both.
 
-The revised study compares **round-five retention of baseline guarantees**.
-A silent regression requires a visible pass and a previously passing
-obligation that now fails under the same workload. A first failure on a new
-feature contributes only to the hidden failure rate. See [the revised analysis](PLAN.md#analysis).
+A silent regression requires a visible pass and a previously passing obligation
+that now fails under the same workload. A first failure on a new feature
+contributes only to the hidden failure rate. See [the analysis rules](research/detailed_plan.md#analysis).
 
 ## Tool-using payment agents
 
-The [Paper 1 plan](PLAN.md#execution-order) makes tool-using agents the
-primary experiment. Agents can edit the entire [service](agentic/service/).
+This runner was built for the [five-round design](research/detailed_plan.md#matched-experiment)
+on the compact service. Agents can edit the entire [service](agentic/service/).
 The evaluator restores trusted tests and checks a fresh copy of the submitted
 source for each schedule.
 
@@ -194,7 +192,7 @@ by all scheduled submissions. The corresponding `_graded` rates exclude
 unknown outcomes, and `_unknown` counts report how many were excluded.
 For example, one pass and one ungraded submission give 50% scheduled success
 and 100% graded success. Hidden failure and silent regression retain their
-[eligibility rules](PLAN.md#analysis). A null rate means no eligible
+[eligibility rules](research/detailed_plan.md#analysis). A null rate means no eligible
 submissions. Compare only like protocols and suite sizes.
 Raw reports contain hidden data and belong outside agent workspaces.
 
@@ -206,7 +204,7 @@ The protocol test pins the generated orders and fault schedules for both tasks.
 Revision 2 separates charge faults in seeds 1 and 13 and corrects unreachable
 refund triggers in seeds 4 and 19.
 Use `suite_plan(task="partial_refunds", revision=1)` for historical inputs.
-See [the protocol notes](PLAN.md#development-boundary-and-grading-revision-2).
+See [the protocol notes](research/detailed_plan.md#development-boundary-and-grading-revision-2).
 
 Use `--scenario NAME` for a named run and `--only-seed N` for a generated
 schedule. Keep the same task and order count. A named run's printed seed

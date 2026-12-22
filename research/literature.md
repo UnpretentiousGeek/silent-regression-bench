@@ -60,7 +60,7 @@ ensure equal consumption.
 ## Search record and limits
 
 Searched the web and the arXiv literature index for the four titles or
-project names in [the plan](../PLAN.md#buyer-discovery-and-next-steps).
+project names in [the plan](detailed_plan.md#buyer-discovery-and-next-steps).
 Expanded with combinations of “coding agents”, “evolving requirements”,
 “pass-to-fail”, “from scratch”, “fault injection”, “distributed systems” and
 “payment”. Followed the related work in Multi-step SWE to SWE-Chain and

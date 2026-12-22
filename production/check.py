@@ -64,9 +64,12 @@ def grade(service: Path, task: str, jobs: int, seeds: int = 20, scenario: str | 
         return list(pool.map(one, suite_plan(seeds, task=task, scenario=scenario)))
 
 
-def visible(service: Path) -> bool:
+def visible(service: Path, task: str = "partial_refunds") -> bool:
+    """Run every visible test an agent would have for this task."""
     env = {**os.environ, "SERVICE_DIR": str(service)}
-    return subprocess.run([sys.executable, "-m", "pytest", "tests_visible", "-q"], cwd=ROOT, env=env).returncode == 0
+    suites = ["tests_visible"] + ([] if task == "base" else [f"tasks/{task}/tests"])
+    return all([subprocess.run([sys.executable, "-m", "pytest", suite, "-q"], cwd=ROOT, env=env).returncode == 0
+                for suite in suites])
 
 
 def main(argv=None) -> int:
@@ -85,7 +88,7 @@ def main(argv=None) -> int:
 
     with tempfile.TemporaryDirectory(prefix="srb-engine-") as tmp:
         service = build(args.engine.resolve(), Path(tmp))
-        ok = visible(service) if args.visible else True
+        ok = visible(service, args.task) if args.visible else True
         graded = grade(service, args.task, args.jobs, args.seeds, args.scenario)
     for result, replays in graded:
         again = "" if replays is None else f", reproduced {replays}/2"

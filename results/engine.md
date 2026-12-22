@@ -9,7 +9,8 @@ checks expose them.
 
 | Check | Result |
 |---|---|
-| Visible tests | 12/12 |
+| Visible tests, base service | 12/12 |
+| Visible tests, partial refunds | 9/9 |
 | Base development schedules | 34/34 |
 | Development schedules with partial refunds | 42/42 |
 | Direct failure sequences | 3 sequences, 3/3 clean runs each |
@@ -22,7 +23,7 @@ janitor is Kill Bill's background job that resolves payments with no final answe
 | Bug | Visible tests | Development schedule | Direct check |
 |---|---|---|---|
 | New provider key on every attempt | Pass | Caught, double charge | |
-| Refunds added to the balance | Pass | Caught, wrong balance | |
+| Refunds added to the balance | Fail | Caught, wrong balance | |
 | No answer treated as a decline | Fail | Caught, lost payment | |
 | Janitor ignores unknown outcomes | Fail | Caught, stuck payment | |
 | Unknown outcome treated as success | Fail | Caught, phantom payment | |
@@ -31,19 +32,19 @@ janitor is Kill Bill's background job that resolves payments with no final answe
 | Unresolved refund not counted against the charge | Pass | Missed | Exposed 3/3 |
 
 "Janitor never scheduled" was a real mistake in the first version of this
-service. That version passed all 12 visible tests and all 42 schedules. It broke
+service. That version passed all 21 visible tests and all 42 schedules. It broke
 contract rule 5, which says every payment must settle even if the client never
 comes back. The service registered the engine's event handlers before it
 initialized the event bus, so the engine dropped them. The service now
 initializes the bus first, and the mistake is kept as a planted bug. The
 schedules miss it because their clients keep retrying.
 
-[Grading revision 3](../PLAN.md#proposed-grading-revision-3) proposes schedules
+[Grading revision 3](../research/detailed_plan.md#proposed-grading-revision-3) proposes schedules
 for all three missed bugs.
 
 ## Support tickets
 
-Each draft [support ticket](../PLAN.md#support-issues) must describe something the
+Each draft [support ticket](../research/detailed_plan.md#support-issues) must describe something the
 correct service does. One run confirmed all four complaints.
 
 | Ticket | Observed |

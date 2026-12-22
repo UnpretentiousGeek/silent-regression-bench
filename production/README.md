@@ -60,4 +60,4 @@ stubbed. Storage is an H2 file database flushed on every commit.
 - Amounts must be below 100,000,000 minor units, and every currency is
   treated as having two decimals.
 - Kill Bill is public, so a model may already know the original code.
-- The engine has about 18,000 lines. The plan suggests 3,000 to 8,000.
+- The engine has about 18,000 lines.

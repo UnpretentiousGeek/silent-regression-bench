@@ -43,4 +43,4 @@ Opus's Phase 2 code has not been graded again because its snapshots are private.
 Whether it contains any of these bugs is unknown. The planted bugs were written
 by hand and say nothing about how often agents introduce them.
 
-[Grading revision 3](../PLAN.md#proposed-grading-revision-3) lists the fixes.
+[Grading revision 3](../research/detailed_plan.md#proposed-grading-revision-3) lists the fixes.
