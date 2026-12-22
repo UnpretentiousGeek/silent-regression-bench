@@ -93,6 +93,12 @@ Each checkpoint replaces the private `report.json` with the cumulative results.
 Input totals include cache writes and reads. CLI dollar estimates remain
 separate from metered API reports and cannot price replication.
 
+## Kill Bill payment service
+
+The [larger payment service](production/README.md) runs Kill Bill's payment
+engine behind the same contract and is graded by the same harness. It is
+in development and has had no model runs.
+
 ## Single-message control costs
 
 The cost script prices an initial three-task pilot with and without the hint

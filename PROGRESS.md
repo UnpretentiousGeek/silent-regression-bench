@@ -18,13 +18,23 @@ paired checks retained their previous passes. Review task difficulty and
 production realism before expanding the [study](PLAN.md#execution-order).
 The subscription exploration stays separate from metered API comparisons.
 
-## Next discussion
+## Kill Bill service · 22 December 2026
 
-Review the [Kill Bill proposal](https://app.notion.com/p/43a4c62bd7fe812b8e1ae7527c88f4fb)
-alongside the controlled benchmark. The proposal remains open. A first
-feasibility check would pin a release and test whether an independent
-provider ledger can detect duplicate charges after a lost response and
-worker restart. No production benchmark or metered run has been approved.
+The [new service](production/README.md) runs the unchanged Kill Bill 0.25.4
+payment module behind the existing contract. It
+[passes](results/engine.md) 12 visible tests, 34 base schedules and 42 with
+partial refunds. Three of eight planted engine bugs pass those schedules and
+need direct checks. It is separate from the earlier local Kill Bill work, which
+used 0.24.22 and is not in this repository.
+
+A [coverage review](results/coverage_review.md) found four planted bugs in
+upgrades 2 to 5 that grading revision 2 misses. This limits what the Phase 2
+result shows.
+
+Next, build [engine-level upgrades](PLAN.md#kill-bill-payment-service),
+[grading revision 3](PLAN.md#proposed-grading-revision-3) and isolation for
+submissions. The [inherited defects study](PLAN.md#proposed-secondary-study-inherited-defects)
+is a draft. No metered run has been approved.
 
 ## Grading revision 2
 

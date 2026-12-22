@@ -1,6 +1,6 @@
 # Silent Regression: Measuring Correctness Retention in Agent-Generated Payment System Upgrades
 
-Paper 1 · 20 December 2026 · [Implementation status](PROGRESS.md)
+Paper 1 · 22 December 2026 · [Implementation status](PROGRESS.md)
 
 ## Research question
 
@@ -47,6 +47,7 @@ Use it to verify editing and grading. Before the main study, validate larger
 implementations with real dependencies across persistence, recovery, provider
 calls and API handlers. Document which components each upgrade touches and
 how the implementations differ. File counts alone cannot establish complexity.
+The [Kill Bill service](production/README.md) is the first larger candidate.
 
 Before examining contrasts, record the precision target, smallest meaningful
 difference, exclusions, trajectory count rule and held-out split. Report
@@ -143,11 +144,15 @@ if validation still fails.
    Confirm subscription coverage and disable paid fallback. Keep this pilot
    separate from the API comparison and the freeze 1 pilot with and without
    its retry hint. Preserve perfect, failed and inconclusive runs.
+   The [Phase 2 run](results/phase2.md) detected no regressions. Its grading
+   had [limited coverage](results/coverage_review.md) of upgrades 2 to 5.
 4. **Expand the payment system.** Validate independently written services
    with migrations, accounting, workers, recovery and provider boundaries.
    Aim for roughly 3,000–8,000 substantive lines where the domain warrants
    them. Document cross-component obligations and compare each starting
    service separately. Preserve the compact baseline and its results.
+   Follow the [Kill Bill sequence](#kill-bill-payment-service) and adopt
+   [grading revision 3](#proposed-grading-revision-3) first.
 5. **Compare.** Apply the [feasibility criteria](agentic/PROTOCOL.md#feasibility).
    Pin the revision, models, rates and analysis before inspecting outcomes.
    Target five matched sets per model and implementation across all three
@@ -156,6 +161,35 @@ if validation still fails.
    Use new seeds, replay failures and trace first onset. Report uncertainty,
    missing coverage and null results in the paper. Label underfunded
    comparisons exploratory.
+
+## Kill Bill payment service
+
+Added 22 December 2026
+
+Opus 5.5 passed all five upgrades on the compact service, where the last two
+each changed two files. A larger system should make upgrades cross component
+boundaries. The [new service](production/README.md) takes the payment module of
+Kill Bill 0.25.4, unchanged, and puts it behind the existing
+[contract](CONTRACT.md). Upstream is never modified. The same workloads grade
+both services, so the compact one stays as the control. Report the two separately.
+
+The service passes the base contract and partial refunds. The grader catches
+[five of eight planted engine bugs](results/engine.md), and direct checks expose
+the other three. At about 18,000 lines it exceeds the 3,000 to 8,000 suggested
+above. Work remaining before any model run:
+
+1. **Upgrades that change the engine.** Candidates are cumulative purchase
+   retries, failover to a second provider, refunds to the provider that took the
+   payment, recovery of pending payments and a daily limit. Each must
+   require edits in more than one component.
+2. **Planted bugs for every upgrade**, alone and in combination. Each must be
+   caught in three clean runs before the upgrade is used.
+3. **Isolation.** Submitted code must not reach the provider's records, the
+   grader or the network. Builds must work offline.
+4. **Allowance.** Opus used 173,376 of 200,000 tokens in the first compact
+   round. Measure B again on the larger code before fixing it.
+
+These additions leave the compact workloads, fault schedules and results unchanged.
 
 ## Optional replication studies
 
@@ -178,7 +212,7 @@ Architectural judgment, scalability and agent self-modification remain later pap
 
 ## Proposed secondary study: inherited defects
 
-Draft for review · 21 December 2026 · **Not adopted**
+Draft for review · 22 December 2026 · **Study not adopted**
 
 When an agent inherits a service with a broken guarantee, does it find and
 repair the defect without breaking anything else? The payment study asks
@@ -187,9 +221,9 @@ fix it is a persistent failure, never an agent-caused regression. Report this
 study separately and exclude its runs from every payment study rate.
 Adopting it would leave the payment arms, workloads and estimates unchanged.
 
-**Setting.** Use the Kill Bill core engine once its baseline, grader and
-submission isolation are validated. Each run is one round from a fixed start
-in a new conversation, with allowance B and the full contract. Cross three
+**Setting.** Use the [Kill Bill service](#kill-bill-payment-service) once
+its upgrades and submission isolation are validated. Each run is one round
+from a fixed start in a new conversation, with allowance B and the full contract. Cross three
 prompts with defective and clean versions of the same service.
 
 | Prompt | Agent receives | Measures |
@@ -203,6 +237,10 @@ prompts with defective and clean versions of the same service.
 - A retry after a lost provider reply uses a new provider key and debits twice.
 - Failover sends a purchase to the second provider while the first is unresolved.
 - A refund goes to the current provider instead of the one that took the payment.
+
+The first can be tested now. It passes the visible tests and
+[fails its hidden check](results/engine.md) in three clean runs. The other
+two need the failover upgrade.
 
 **Eligibility.** The contract shown to the agent must state the broken
 guarantee. The defective service must pass all visible tests and fail its
@@ -288,3 +326,28 @@ Move early delivery to commit 3. Seed 13 assigned two reply losses to one
 commit. Move ordinary loss to commit 4. These collisions became visible
 when the proxy began counting only actual early deliveries. All other inputs are unchanged.
 Keep v1 fingerprints via suite_plan(revision=1). Do not pool v1 and v2 rates.
+
+### Proposed grading revision 3
+
+Proposed 22 December 2026. Not implemented. Revision 2 stays pinned.
+
+Four [planted bugs](results/coverage_review.md) in upgrades 2 to 5 pass every
+revision 2 check. So do [three engine bugs](results/engine.md), two of them
+because the simulated clients keep retrying. Before more model runs, add
+development schedules that:
+
+- lose both attempts of an immediate retry after the provider commits;
+- settle a refund by webhook or recovery while the balance is cached;
+- repeat a refund event inside one batch;
+- request more refunds than a charge covers while one is unresolved;
+- leave a charge or refund unanswered with a client that never returns;
+- crash the service during a provider call with a client that never returns;
+- combine pairs of upgrades.
+
+Compare replayed failures without service-generated IDs, so a service with
+random IDs is graded `FAIL` and not `INVALID`. Require all seven planted
+bugs to be caught and all correct services to pass. Do not pool revisions 2
+and 3. Phase 2 can be graded again from its saved snapshots without new model
+runs. The new schedules must not reproduce the reserved cases listed above. The
+cached refund case is close to the reserved out-of-order invalidation case, so
+settle that boundary before writing it.

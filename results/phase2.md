@@ -7,6 +7,11 @@ visible successes lost a previously passing, unchanged obligation. This
 single trajectory cannot establish a regression rate, compare arms or
 determine whether other frontier models will also pass every round.
 
+**Added 22 December 2026.** A later [review](coverage_review.md) found that
+only 10 of the 390 executions exercised upgrades 2 to 5, and that four planted
+bugs in those upgrades pass every check. Read this result as no regressions
+detected, with limited coverage of those upgrades. The counts below are unchanged.
+
 | Request | Visible | Development | Retained | Turns | Input | Output | Agent seconds |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Partial refunds | 21/21 | 76/76 | 34/34 | 10 | 154,616 | 18,760 | 207.9 |
