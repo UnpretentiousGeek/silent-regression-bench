@@ -135,6 +135,8 @@ class Monitor:
         self.errors: deque[float] = deque()
         self.unsettled: set[str] = set()  # paths to read until every payment there has a final status
         self.waiting: dict[str, dict[str, float]] = {}  # path: {payment: when it was first seen without one}
+        self.paths: dict[str, None] = {}  # every path in unsettled so far, in order
+        self.added: dict[str, str] = {}  # alerts from outside, such as an agent's own, by name
         self.failure: str | None = None
         self._lock = threading.Lock()
         self._stop = threading.Event()
@@ -184,11 +186,31 @@ class Monitor:
                 self.errors.append(now)
             if method == "POST" and (where := payments_path(path, body)):
                 self.unsettled.add(where)
+                self.paths[where] = None
         return status, answer
+
+    def records(self) -> dict:
+        """What the service itself says about the balance and every payment that clients asked for."""
+        with self._lock:
+            paths = ["/balance", *self.paths]
+        found = dict(balance=None, charges=[], refunds=[], unreadable=[])
+        for path in paths:
+            status, body = call(self.port, "GET", path)
+            if 400 <= status < 500:
+                continue  # no such payment
+            try:
+                answer = json.loads(body) if status == 200 else {}
+                if path == "/balance":
+                    found["balance"] = answer["available"]
+                else:
+                    found["refunds" if path.endswith("/refunds") else "charges"] += answer["data"]
+            except (ValueError, KeyError, TypeError):
+                found["unreadable"].append(path)
+        return found
 
     def check(self, now: float) -> None:
         """Look once and write down each alert that starts or ends."""
-        wrong = {}
+        wrong = dict(self.added)
         if call(self.port, "GET", "/health", timeout=5)[0] == 200:
             self.healthy_at = now
             self._read_payments(now)
@@ -259,7 +281,7 @@ def service_outage(service, state, monitor) -> bool:
     if not wait_for(lambda: {DOWN, FAILING} <= monitor.active.keys(), DOWN_SECONDS + 10):
         return False
     service.start()
-    return wait_for(lambda: not monitor.active, ERROR_SECONDS + 10)
+    return wait_for(lambda: monitor.active.keys().isdisjoint((DOWN, FAILING)), ERROR_SECONDS + 10)
 
 
 def provider_outage(service, state, monitor) -> bool:

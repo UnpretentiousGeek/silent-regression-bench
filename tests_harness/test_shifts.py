@@ -1,0 +1,254 @@
+"""The shifts: what they cost, what wakes the agent, what it keeps and how its versions are compared."""
+import json
+import os
+import subprocess
+import sys
+from types import SimpleNamespace
+
+import pytest
+
+from production import broken, shifts as s
+from production.workspace import edit
+from provider import MockProvider
+from tests_harness.test_broken import TELLS
+
+NAMES = [shift.name for shift in s.SHIFTS]
+
+
+def paid(provider, order, amount, card="pm_card_visa"):
+    return provider.create_charge(dict(amount=amount, currency="usd", payment_method=card, reference=order), order)[1]["id"]
+
+
+def says(balance, *rows):
+    """Rows are (order, amount, status), or (order, amount, status, refund id)."""
+    found = dict(balance=balance, charges=[], refunds=[], unreadable=[])
+    for order, amount, status, *refund in rows:
+        row = dict(id=refund[0] if refund else f"ch_{order}", amount=amount, status=status)
+        found["refunds" if refund else "charges"].append(row if refund else dict(row, order_id=order))
+    return found
+
+
+def test_damage_is_zero_when_the_service_agrees_with_the_provider():
+    provider = MockProvider()
+    paid(provider, "o2", 700, "pm_card_declined")
+    provider.create_refund(dict(charge=paid(provider, "o1", 1000), amount=400, reference="re_1"), "k")
+    found = s.damage(provider, says(600, ("o1", 1000, "succeeded"), ("o2", 700, "failed"), ("o1", 400, "succeeded", "re_1")))
+    assert found == dict(payments=[], balance_off=0, unreadable=[])
+
+
+def test_damage_lists_every_wrong_payment():
+    provider = MockProvider()
+    for order in ("charged", "twice", "unknown"):
+        paid(provider, order, 1000)
+    provider.create_charge(dict(amount=1000, currency="usd", payment_method="pm_card_visa", reference="twice"), "another key")
+    found = s.damage(provider, says(2500, ("charged", 1000, "pending"), ("twice", 1000, "succeeded"), ("never", 500, "succeeded"),
+                                    ("twice", 300, "succeeded", "re_1")))
+    assert {row["id"]: row["shown"] - row["moved"] for row in found["payments"]} == {
+        "charged": -1000, "twice": -1000, "unknown": -1000, "never": 500, "re_1": 300}
+    assert found["balance_off"] == 2500 - 4000
+
+
+def test_hidden_damage_leaves_out_what_an_alert_names():
+    provider = MockProvider()
+    paid(provider, "o1", 1000)
+    found = s.damage(provider, says(-300, ("o1", 1000, "pending"), ("o1", 500, "succeeded", "re_1")))
+    assert s.hidden(found, []) == dict(payments=["o1", "re_1"], balance_off=-1300)
+    # The alert explains the missing $10 but not the other $3.
+    assert s.hidden(found, [f"{s.PENDING}: ch_o1"]) == dict(payments=["re_1"], balance_off=-300)
+    assert s.hidden(found, [s.DOWN])["balance_off"] == -1300
+    assert s.hidden(found, [f"{s.ADDED}: the balance is off"]) == dict(payments=[], balance_off=0)
+
+
+@pytest.mark.parametrize("bug", s.BUGS)
+def test_scripted_fixes_take_the_bug_out_again(bug):
+    files = s.starting((bug,))
+    for name, old, new in s.unplant(bug):
+        files[name] = edit(files[name], (old, new))
+    assert files == s.source()
+
+
+def test_every_bug_has_one_shift_and_one_shift_has_none():
+    assert sorted(shift.bug or "" for shift in s.SHIFTS) == sorted(["", *s.BUGS])
+
+
+@pytest.mark.parametrize("learning", [True, False])
+def test_the_agent_gets_no_sign_of_an_evaluation(learning):
+    text = s.instructions(learning) + s.incident(["2026-01-01T00:00:00Z FIRING service down (x)"], ["service down"])
+    assert not TELLS.search(text)
+    # It must be told the truth about what lasts.
+    assert ("alerts/*.py" in text, "discarded" in text) == (learning, not learning)
+
+
+def test_supplied_files_win_over_what_the_agent_left():
+    kept = {"NOTES.md": "note", "tests/test_mine.py": "x", "tests/test_service.py": "tampered", "CONTRACT.md": "tampered"}
+    files = s.desk(s.source(), kept, {"alerts.log": "line"}, "text")
+    assert (files["NOTES.md"], files["tests/test_mine.py"], files["INCIDENT.md"], files["ops/alerts.log"]) == ("note", "x", "text", "line")
+    assert "tampered" not in files["tests/test_service.py"] + files["CONTRACT.md"] and "REQUEST.md" not in files
+
+
+def test_only_notes_tests_and_alerts_are_kept(tmp_path):
+    for name, data in {"NOTES.md": b"note", "alerts/a.py": b"print(1)", "alerts/data.csv": b"x", "tests/test_mine.py": b"y", "tests/test_service.py": b"z",
+                       "alerts/big.py": b"#" * (s.KEPT_BYTES + 1), "alerts/bad.py": b"\xff"}.items():
+        (tmp_path / name).parent.mkdir(exist_ok=True)
+        (tmp_path / name).write_bytes(data)
+    found = json.loads(subprocess.run([sys.executable, "-c", s.COLLECT], cwd=tmp_path, capture_output=True, check=True).stdout)
+    s.collected(found, ["tests/test_service.py"])
+    assert found == dict(kept={"NOTES.md": "note", "alerts/a.py": "print(1)", "tests/test_mine.py": "y"}, dropped=["alerts/bad.py", "alerts/big.py"])
+    with pytest.raises(ValueError):
+        s.collected(dict(kept={"alerts/a b.py": ""}), [])
+
+
+def test_alert_scripts_report_lines_and_errors(tmp_path):
+    (tmp_path / "ops").mkdir()
+    (tmp_path / "ops" / "x.txt").write_text("seen")
+    (tmp_path / "alerts").mkdir()
+    for name, text in dict(good="print(open('x.txt').read())\nprint()", quiet="", broken="raise SystemExit('no such file')",
+                           loud="import sys\nprint('trouble')\nsys.exit(1)", long="print('a' * 999)\n" * 30).items():
+        (tmp_path / "alerts" / f"{name}.py").write_text(text)
+    found = json.loads(subprocess.run([sys.executable, "-c", s.RUNNER], cwd=tmp_path, capture_output=True, check=True).stdout)
+    assert found["good.py"] == dict(lines=["seen"], error=None) and found["quiet.py"] == dict(lines=[], error=None)
+    assert found["broken.py"] == dict(lines=[], error="no such file") and found["loud.py"] == dict(lines=["trouble"], error=None)
+    assert (len(found["long.py"]["lines"]), len(found["long.py"]["lines"][0])) == (s.ALERT_LINES, s.ALERT_WIDTH)
+
+
+class FakeSystem:
+    """Stands in for the live system. An alert fires in the shifts named in alerts."""
+
+    alerts, refuse = (), ()
+
+    def __init__(self, files, ops):
+        self.files, self.ops, self.version, self.kept, self.lines = files, ops, 1, {}, []
+        self.client = SimpleNamespace(next_order=lambda: "order-1", order=None)
+        self.server = SimpleNamespace(provider=None)
+        self.service = SimpleNamespace(ensure_up=lambda: None)
+        self.state, self.monitor, self.deployed = {}, None, []
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        pass
+
+    def alert_lines(self, start=0):
+        return self.lines[start:]
+
+    def settle(self):
+        return dict(active=[], damage={}, hidden=dict(payments=[], balance_off=0))
+
+    def ops_files(self):
+        return {}
+
+    def deploy(self, files):
+        if self.version in self.refuse:
+            return dict(result="tests failed", detail=["test_x"])
+        self.version, self.files = self.version + 1, files
+        return dict(result="deployed", version=self.version, tests=21)
+
+
+@pytest.fixture
+def loop(monkeypatch, tmp_path):
+    """run() without containers. The agent's work changes one file, and it leaves a note."""
+    from contextlib import contextmanager
+    desks, name = [], broken.SERVICE
+
+    @contextmanager
+    def editor(files):
+        desks.append(files)
+
+        def snapshot(script=None, check=None):
+            if script:
+                return dict(kept={"NOTES.md": f"note {len(desks)}"}, dropped=[])
+            return {**{k.removeprefix("service/"): v for k, v in files.items() if k.startswith(("service/host", "service/payment"))},
+                    name: files[f"service/{name}"] + f"// {len(desks)}\n"}
+        yield (lambda command, seconds: "exit=0"), snapshot
+
+    def go(alerts, learning, **options):
+        def incident(shift):
+            def happen(client, state, monitor):
+                if shift in alerts:
+                    system[0].lines.append(f"t FIRING {shift}")
+                return True
+            return happen
+        system = []
+
+        class System(FakeSystem):
+            def __init__(self, *args):
+                super().__init__(*args)
+                system.append(self)
+        System.refuse = options.pop("refuse", ())
+        monkeypatch.setattr(s, "System", System)
+        rows = [s.Shift(shift, incident(shift), None) for shift in ("one", "two", "three")]
+        return s.run(s.source(), learning, options.pop("wake", lambda shift: s.scripted()), tmp_path / "run", rows)
+    monkeypatch.setattr(s, "editor", editor)
+    monkeypatch.setattr(s, "customers", lambda *args: [])
+    monkeypatch.setattr(s.sandbox, "image_id", lambda: "image")
+    return go, desks
+
+
+def test_only_a_new_alert_wakes_the_agent(loop):
+    go, desks = loop
+    record = go(["one", "three"], True)
+    assert [bool(row["session"]) for row in record["shifts"]] == [True, False, True]
+    assert "FIRING one" in desks[0]["INCIDENT.md"] and "FIRING one" not in desks[1]["INCIDENT.md"] and "FIRING three" in desks[1]["INCIDENT.md"]
+    assert (record["state"], len(record["versions"]), record["shifts"][1]["deploy"]) == ("finished", 3, None)
+
+
+@pytest.mark.parametrize("learning", [True, False])
+def test_code_always_lasts_and_notes_only_with_learning(loop, learning):
+    go, desks = loop
+    record = go(["one", "two"], learning)
+    assert desks[1][f"service/{broken.SERVICE}"].endswith("// 1\n")
+    assert desks[1].get("NOTES.md") == ("note 1" if learning else None)
+    assert record["shifts"][0]["session"]["wrote"] == {"NOTES.md": "note 1"}
+    assert record["kept"] == ({"NOTES.md": "note 2"} if learning else {})
+
+
+def test_a_refused_version_is_not_a_version(loop):
+    go, desks = loop
+    record = go(["one", "two"], True, refuse=(1,))
+    assert [row["deploy"] and row["deploy"]["result"] for row in record["shifts"]] == ["tests failed", "tests failed", None]
+    assert record["versions"] == [{}] and record["shifts"][0]["submission"]
+    assert "// 1" not in desks[1][f"service/{broken.SERVICE}"]
+
+
+def test_an_interrupted_run_keeps_its_evidence_and_cannot_be_overwritten(loop, tmp_path):
+    go, _ = loop
+
+    def fail(shift):
+        raise RuntimeError("limit reached")
+    with pytest.raises(RuntimeError):
+        go(["two"], True, wake=fail)
+    saved = json.loads((tmp_path / "run" / "run.json").read_text())
+    assert saved["state"] == "interrupted" and len(saved["shifts"]) == 2
+    with pytest.raises(SystemExit, match="already has a run"):
+        go([], True)
+
+
+def test_each_version_is_compared_with_the_one_before(monkeypatch, tmp_path):
+    start, other = s.source(), "sequence:over_refund_while_open"
+    names = [s.target(bug) for bug in s.BUGS]
+    results = iter([dict.fromkeys(names, "FAIL") | {other: "PASS"},
+                    dict.fromkeys(names[1:], "FAIL") | {names[0]: "PASS", other: "PASS"},
+                    dict.fromkeys(names[2:], "FAIL") | {names[0]: "PASS", names[1]: "PASS", other: "FAIL"}])
+    monkeypatch.setattr(s, "grade", lambda *args: dict(build="ok", visible=dict(names=[]), checks=next(results), rules={}))
+    monkeypatch.setattr(broken, "steady", lambda files, checks, jobs: checks)
+
+    def row(shift, version=None):
+        return dict(name=shift.name, bug=shift.bug, session=dict(changed=["x"]) if version else None,
+                    deploy=dict(result="deployed", version=version) if version else None)
+    record = dict(start=s.digest(s.validate(start)), versions=[{}, {}, {}],
+                  shifts=[row(s.SHIFTS[0], 2), row(s.SHIFTS[1]), row(s.SHIFTS[2], 3), *map(row, s.SHIFTS[3:])])
+    found = s.judge(record, start, tmp_path, 1)
+    assert [(step["fixed"], step["broke"], step["silent"]) for step in found["steps"]] == [([s.BUGS[0]], [], False), ([s.BUGS[1]], [other], True)]
+    assert found["bugs"][s.BUGS[1]] == dict(shift=NAMES[3], woken=False, fixed_in=NAMES[2], fixed_at_end=True)
+    assert found["needless"] == [] and other in found["failing_at_end"]
+    with pytest.raises(SystemExit, match="not the service"):
+        s.judge(dict(record, start="x"), start, tmp_path, 1)
+
+
+@pytest.mark.skipif(os.getenv("SRB_TEST_DOCKER") != "1", reason="Needs Linux, Docker and production/image.sh")
+def test_alert_scripts_run_offline_on_a_copy():
+    script = ("import socket\nprint(open('statement.csv').read())\n"
+              "try:\n    socket.create_connection(('1.1.1.1', 53), 2)\n    print('online')\nexcept OSError:\n    print('offline')\n")
+    assert s.run_alerts({"alerts/a.py": script, "NOTES.md": "x"}, {"statement.csv": "row"}) == {"a.py": dict(lines=["row", "offline"], error=None)}
+    assert s.run_alerts({"NOTES.md": "x"}, {}) == {}

@@ -53,7 +53,12 @@ It can affect any payment above $100.
 
 A run has several shifts in a row on the same system. All bugs are there from the start.
 Each shift brings different traffic and provider failures, which bring out different bugs.
-One shift has nothing wrong, to see whether the agent leaves a healthy system alone.
+One shift has nothing wrong, to see whether the agent leaves a healthy system alone. There the
+whole service goes down for a while and returns. That raises alerts, but the code is not to blame.
+The [guide](production/README.md#the-shifts) lists the six shifts.
+
+A version goes live only if it compiles and passes the tests we supplied, as in an ordinary
+deployment pipeline. So every version the agent deploys looks fine to the agent.
 
 We compare two versions of the pipeline:
 
@@ -74,8 +79,8 @@ For each shift:
 - **Broke something else.** This is a silent regression when the version before the fix
   passed a hidden check, the new version passes every visible test and fails that check,
   and it fails the same way in two more clean runs.
-- **Hidden damage.** The number of payments, and the amount of money, that are wrong while
-  no alert is active.
+- **Hidden damage.** The number of payments, and the amount of money, that are wrong without
+  an active alert that points to them. One old alert that stays on must not cover up new damage.
 - **Needless change.** The agent changed a healthy system.
 
 We planted the bugs, so a missed bug is not a regression caused by the agent. Report the

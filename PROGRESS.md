@@ -36,8 +36,10 @@ alert fires, and fixes the system without a person. It replaces the two single t
 - **Monitoring.** The [service's logs, three alerts and the provider's statement](production/README.md#what-an-operator-sees)
   now work. Three bugs [raise an alert that stays on](results/engine.md#which-alerts-fire), the silent two
   raise none, and every alert on the correct service ends by itself.
-- **Not built yet.** The shifts, waking an agent, and the tests, alerts and notes it can keep.
-- **Next.** Build the shifts and test the whole loop with scripted agents. No model run is approved.
+- **Shifts.** The [whole loop works](results/shifts.md) with four scripted agents: six shifts, waking the agent,
+  deploying, keeping its notes, tests and alerts, and grading each version.
+- **Next.** Pilot with a real model: one run with learning and one without. It needs a command for live runs and
+  explicit approval. No model run is approved.
 
 An earlier local
 version used Kill Bill 0.24.22 and is not part of this plan.

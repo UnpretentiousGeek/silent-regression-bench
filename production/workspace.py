@@ -197,10 +197,10 @@ def editor(files: dict[str, str]):
                                     capture_output=True, timeout=limit + 15, check=True)
             return result.stdout.decode(errors="replace")
 
-        def snapshot() -> dict[str, str]:
-            result = subprocess.run([*inside, "python", "-I", "-c", SNAPSHOT], capture_output=True, timeout=60, check=True)
+        def snapshot(script: str = SNAPSHOT, check=validate) -> dict[str, str]:
+            result = subprocess.run([*inside, "python", "-I", "-c", script], capture_output=True, timeout=60, check=True)
             files = json.loads(result.stdout)
-            validate(files)
+            check(files)
             return files
 
         yield shell, snapshot

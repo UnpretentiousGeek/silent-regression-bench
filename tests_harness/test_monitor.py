@@ -172,6 +172,27 @@ def test_kept_log_is_limited(tmp_path, monkeypatch):
     assert path.with_name("service.log.1").read_bytes() == b"firstagain"
 
 
+def test_records_hold_every_payment_that_clients_asked_for(fake, watch):
+    refunds = "/charges/ch_1/refunds"
+    fake.payments = {"/charges?order_id=a%20b": [{"id": "ch_1", "status": "succeeded"}], refunds: [{"id": "re_1", "status": "pending"}]}
+    watch.forward("POST", "/charges", CHARGE, {})
+    watch.forward("POST", refunds, b"{}", {})
+    found = watch.records()
+    assert (found["charges"], found["refunds"]) == (fake.payments["/charges?order_id=a%20b"], fake.payments[refunds])
+    assert found["unreadable"] == ["/balance"]  # the fake has none
+    fake.statuses[("GET", refunds)] = 500
+    assert watch.records()["unreadable"] == ["/balance", refunds]
+
+
+def test_an_added_alert_starts_and_ends_like_any_other(watch):
+    watch.added = {"added alert: x": "alerts/x.py"}
+    watch.check(0)
+    watch.check(1)
+    watch.added = {}
+    watch.check(2)
+    assert watch.history == [("FIRING", "added alert"), ("CLEARED", "added alert")]
+
+
 def test_all_bugs_fit_in_one_service(tmp_path):
     together = plant(m.BUGS, tmp_path / "engine")
     for name in m.BUGS:

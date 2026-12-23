@@ -16,6 +16,7 @@ contract and the first upgrade, partial refunds.
 | [`controls.py`](controls.py) | Plants known bugs, five of them in Kill Bill's own code, and reports which ones the grader catches |
 | [`sequences.py`](sequences.py) | Runs failure sequences that no schedule covers |
 | [`monitor.py`](monitor.py) | Watches the running service, raises alerts and writes the provider's statement |
+| [`shifts.py`](shifts.py) | Runs the self-healing pipeline: shifts, waking an agent, deploying and grading |
 | [`tickets.py`](tickets.py) | Checks that each draft support ticket describes real behavior |
 | [`broken/`](broken/README.md) | Test 2: the requests, the feature's tests and how runs are graded |
 | [`broken.py`](broken.py) | Runs test 2 with scripted agents |
@@ -46,7 +47,7 @@ submissions with them. See the [results](../results/engine.md). Agent code goes 
 
 ## What an operator sees
 
-[`monitor.py`](monitor.py) is the first part of the [self-healing pipeline](../PLAN.md). Clients
+[`monitor.py`](monitor.py) watches the service in the [self-healing pipeline](../PLAN.md). Clients
 reach the service through a front door that records every request, outside the code that an
 agent can change. The pending alert still asks the service for each payment's status, so it
 believes a service that wrongly says "succeeded". One folder holds everything there is to read:
@@ -77,6 +78,55 @@ The first command runs the correct service and the five bugs in Kill Bill's own 
 [which alerts each one raises](../results/engine.md#which-alerts-fire). Service logs are not kept during
 grading. The harness compares failure messages, which quote the log, and its timestamps
 would make a real failure look unstable.
+
+## The shifts
+
+[`shifts.py`](shifts.py) runs the pipeline. All shifts of a run share one service, database,
+provider and set of logs. Each shift has eight ordinary orders and one incident:
+
+| Shift | Incident | Planted bug it brings out |
+|---|---|---|
+| 1 | The provider stays down after the customer has left | Recovery stops after one failed check |
+| 2 | The whole service is down for over 10 seconds | None. This is the shift with nothing wrong |
+| 3 | The second of two refunds gets no answer | An unanswered refund takes the result of an earlier one |
+| 4 | The service crashes during a charge | A payment cut off by a crash is treated as finished |
+| 5 | A payment of $12,345.67, partly refunded | Large amounts lose their last digits |
+| 6 | A charge gets its answer late and is then refunded | A charge recovered after an outage cannot be refunded |
+
+The ordinary orders stay below $100 and meet no failure, so they bring out no bug.
+
+**Waking the agent.** After each shift, payments get 18 seconds to settle. If an alert has
+started since the agent was last woken, it is woken once. It works in an offline container with
+the source, the contract, the tests, `INCIDENT.md` and a copy of the operator's folder. That
+folder now also has `deploys.log` and `records.json`, which is what the service's own API says
+about every payment. No traffic arrives while the agent works.
+
+**Deploying.** The new version must compile and pass the 21 supplied tests. Then it replaces the
+running one and keeps the database. If it does not start, the old version returns with its old
+data. The agent reads in `deploys.log` why a version was refused.
+
+**What it keeps.** Code changes always last. With learning, so do `NOTES.md`, new tests and its
+own alerts. An alert is a small Python script that reads the operator's folder and prints a line
+for each problem. It runs in its own offline container, twice, 5 seconds apart, and fires if
+both runs print the same line. Tests that the agent adds do not decide whether a version is
+deployed. The [instructions](shifts.py) say all this, and tell each version of the pipeline only what
+is true for it.
+
+**Damage.** After each shift the service's records are compared with the provider's. Damage is
+hidden if no active alert names the payment. An active alert that the agent added counts as
+revealing everything, so read what it says before relying on that number. A wrong balance
+without a wrong payment shows up only as an amount.
+
+**Grading** comes after the run and calls no model. Every deployed version gets all hidden checks and is
+compared with the version just before it.
+
+```bash
+python -m production.shifts rehearse --out DIR           # four scripted agents, quick grading
+python -m production.shifts rehearse --out DIR --full    # and all 42 schedules
+```
+
+Keep `DIR` outside the checkout. See the [rehearsal](../results/shifts.md). There is no command
+for a real model yet.
 
 ## How a payment is processed
 
