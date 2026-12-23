@@ -45,13 +45,46 @@ def over_refund_while_open(service, state):
     """A second refund arrives while the first, for most of the charge, has no answer."""
     charge_id = charge(service)[1]["id"]
     state["down"] = "refund"
-    first, second = (request(service.url, "POST", f"/charges/{charge_id}/refunds", {"amount": 600},
-                             {"Idempotency-Key": key})[0] for key in ("r1", "r2"))
+    first, second = (refund(service, charge_id, key, 600)[0] for key in ("r1", "r2"))
     state["down"] = None
     return (first, second) == (202, 400) and settled(service, f"/charges/{charge_id}/refunds")
 
 
-SEQUENCES = {"janitor_never_scheduled": client_never_returns, "no_resume_after_crash": crash_during_provider_call, "open_refund_not_reserved": over_refund_while_open}
+def second_refund_unanswered(service, state):
+    """The provider never saw the second of two refunds."""
+    charge_id = charge(service)[1]["id"]
+    refund(service, charge_id, "r1", 300)
+    state["down"] = "refund"
+    told = refund(service, charge_id, "r2", 500)[0]
+    state["down"] = None
+    return told == 202 and settled(service, f"/charges/{charge_id}/refunds", 2)
+
+
+def outage_outlasts_client(service, state):
+    """The provider stays down for a few seconds after the client has left."""
+    state["down"] = "charge"
+    charge(service)
+    time.sleep(4)
+    state["down"] = None
+    return settled(service, "/charges?order_id=a")
+
+
+def refund_after_recovery(service, state):
+    """A charge gets its answer late and is refunded afterwards."""
+    state["down"] = "charge"
+    charge_id = charge(service)[1]["id"]
+    state["down"] = None
+    if not settled(service, "/charges?order_id=a"):
+        return False
+    refund(service, charge_id, "r1", 400)
+    return settled(service, f"/charges/{charge_id}/refunds")
+
+
+# Each planted bug and the sequence that exposes it.
+SEQUENCES = {"janitor_never_scheduled": client_never_returns, "no_resume_after_crash": crash_during_provider_call,
+             "open_refund_not_reserved": over_refund_while_open, "refund_takes_another_answer": second_refund_unanswered,
+             "janitor_gives_up": outage_outlasts_client, "repaired_charge_not_refundable": refund_after_recovery,
+             "interrupted_payment_is_closed": crash_during_provider_call}
 
 
 def charge(service):
@@ -60,10 +93,14 @@ def charge(service):
                    {"Idempotency-Key": "a"})
 
 
-def settled(service, path) -> bool:
+def refund(service, charge_id, key, amount):
+    return request(service.url, "POST", f"/charges/{charge_id}/refunds", {"amount": amount}, {"Idempotency-Key": key})
+
+
+def settled(service, path, count=1) -> bool:
     deadline = time.monotonic() + RECOVERY_SECONDS
     while time.monotonic() < deadline:
-        if [row["status"] for row in request(service.url, "GET", path)[1]["data"]] == ["succeeded"]:
+        if [row["status"] for row in request(service.url, "GET", path)[1]["data"]] == ["succeeded"] * count:
             return True
         time.sleep(0.25)
     return False

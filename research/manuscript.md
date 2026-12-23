@@ -2,6 +2,9 @@
 
 Review draft for Paper 1 · 20 December 2026 · Methods and design before model evaluation
 
+**Out of date.** This draft describes the earlier upgrade study. The [plan](../PLAN.md) changed
+to a self-healing pipeline on 22 December 2026.
+
 ## Introduction
 
 A merchant submits a charge. The provider commits it, but the response never

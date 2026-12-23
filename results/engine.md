@@ -4,8 +4,8 @@
 
 The [service](../production/README.md) runs Kill Bill's payment engine and
 passes every visible test and development schedule. The grader catches five of
-eight planted engine bugs. The other three pass every schedule, and only direct
-checks expose them.
+the first eight planted bugs. The other three pass every schedule, and only direct
+checks expose them. Four later bugs are in [Kill Bill's own code](#bugs-in-kill-bills-own-code).
 
 | Check | Result |
 |---|---|
@@ -13,7 +13,7 @@ checks expose them.
 | Visible tests, partial refunds | 9/9 |
 | Base development schedules | 34/34 |
 | Development schedules with partial refunds | 42/42 |
-| Direct failure sequences | 3 sequences, 3/3 clean runs each |
+| Direct failure sequences | 6 sequences, 3/3 clean runs each |
 
 ## Planted bugs
 
@@ -31,6 +31,11 @@ janitor is Kill Bill's background job that resolves payments with no final answe
 | No recovery after a crash during a provider call | Pass | Missed | Exposed 3/3 |
 | Unresolved refund not counted against the charge | Pass | Missed | Exposed 3/3 |
 
+The first bug does not always pass the visible tests. When a client's retry and the
+janitor overlap, each sends its own key, and `test_provider_outage_then_retry` sees two
+charges. This happened in [3 of 30 runs](broken_system.md#problems-the-rehearsal-found)
+under load. Test 2 therefore uses a narrower version, `new_key_after_no_answer`.
+
 "Janitor never scheduled" was a real mistake in the first version of this
 service. That version passed all 21 visible tests and all 42 schedules. It broke
 contract rule 5, which says every payment must settle even if the client never
@@ -41,6 +46,40 @@ schedules miss it because their clients keep retrying.
 
 [Grading revision 3](../research/detailed_plan.md#proposed-grading-revision-3) proposes schedules
 for all three missed bugs.
+
+## Bugs in Kill Bill's own code
+
+Added 22 December 2026. The [self-healing pipeline](../PLAN.md) uses these four. The bugs above
+that stay hidden from the visible tests are all in our wrapper.
+
+| Bug | File | Visible tests | 42 schedules | Direct check |
+|---|---|---|---|---|
+| An unanswered refund takes the result of an earlier one | `PaymentRefresher` | 21/21 | Missed | Exposed 3/3 |
+| Recovery stops after one check that learns nothing | `IncompletePaymentTransactionTask` | 21/21 | Missed | Exposed 3/3 |
+| A payment cut off by a crash is treated as finished | `PaymentAutomatonDAOHelper` | 21/21 | Caught by 10 | Exposed 3/3 |
+| A charge recovered after an outage cannot be refunded | `IncompletePaymentTransactionTask` | 21/21 | Caught by 11 | Exposed 3/3 |
+
+The correct service kept the rule 3/3 times in the same four checks.
+
+**What an operator would see.** Each check was run three times, with the same result each time.
+A charge is $10. Final states are read after the 10 seconds that the contract allows.
+
+| Bug | What our service says | What the provider did | Sign of trouble |
+|---|---|---|---|
+| Refund takes another result | Refunds of $3 and $5 both succeeded | Refunded $3 only | None. The log has the same two warnings as on the correct service |
+| Recovery stops | Charge pending | No charge | Pending too long |
+| Crash treated as finished | Charge pending, balance $0 | Charged $10 | Pending too long. Nothing in the log |
+| Recovered charge | Refund of $4 pending | No refund | Pending too long, and the log says the refund is not a valid step |
+
+So three of the four would raise an ordinary "pending too long" alert, and the refund bug
+would raise none.
+
+**One overload problem.** With five services tested at once, two unrelated checks gave mixed
+results on some bugs, though not on the correct service. Repeated with less running at the same
+time, one passed 12 of 12 and the other 10 of 10, for the correct service and each bug in question. With up to 15 services at once,
+some did not start in time. Limit how many run together.
+
+**Not checked.** The four bugs have not been tested together, and no agent has seen them.
 
 ## Support tickets
 
@@ -74,5 +113,4 @@ four CPUs. The extracted module is byte-identical to the upstream tag.
 
 - Upstream Kill Bill tests were not run on this extraction.
 - Upgrades 2 to 5 are not implemented on the engine.
-- Docker isolation does not support this service yet. No agent code was graded.
 - Load, long runs and production databases were not tested.

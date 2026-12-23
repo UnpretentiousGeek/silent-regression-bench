@@ -13,9 +13,15 @@ contract and the first upgrade, partial refunds.
 | [`engine/host/`](engine/host/java/org/killbill/bench) | Our service around it, about 1,150 lines |
 | [`engine/pom.xml`](engine/pom.xml) | Other Kill Bill modules as pinned 0.25.4 libraries |
 | [`check.py`](check.py) | Builds the service and grades it |
-| [`controls.py`](controls.py) | Plants known bugs and reports which ones the grader catches |
+| [`controls.py`](controls.py) | Plants known bugs, four of them in Kill Bill's own code, and reports which ones the grader catches |
 | [`sequences.py`](sequences.py) | Runs failure sequences that no schedule covers |
 | [`tickets.py`](tickets.py) | Checks that each draft support ticket describes real behavior |
+| [`broken/`](broken/README.md) | Test 2: the requests, the feature's tests and how runs are graded |
+| [`broken.py`](broken.py) | Runs test 2 with scripted agents |
+| [`live.py`](live.py) | Runs test 2 with a real model, after approval |
+| [`workspace.py`](workspace.py) | Builds the folder an agent sees and the offline container it works in |
+| [`sandbox.py`](sandbox.py) | Compiles and runs submitted code in offline containers |
+| [`image.sh`](image.sh) | Builds the offline image with Java, Python and the pinned libraries |
 | [`coverage_review.py`](coverage_review.py) | Tests how well grading covers upgrades 2 to 5 on the compact service |
 
 Kill Bill is Apache 2.0. This copy keeps its [license](engine/LICENSE)
@@ -34,7 +40,8 @@ python -m production.tickets               # complaints in the draft support tic
 ```
 
 These commands run trusted local code without isolation. Do not grade agent
-submissions with them. See the [results](../results/engine.md).
+submissions with them. See the [results](../results/engine.md). Agent code goes through
+[`broken.py`](broken/README.md#grading), which compiles and runs it in containers.
 
 ## How a payment is processed
 

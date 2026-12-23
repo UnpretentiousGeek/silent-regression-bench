@@ -1,12 +1,12 @@
 # Silent Regression Bench
 
-**Silent Regression: Measuring Correctness Retention in Agent-Generated Payment System Upgrades**
+**Silent Regression: Do Self-Healing Payment Systems Stay Correct?**
 
-Can coding agents preserve previously verified system guarantees as requirements evolve, even when all visible tests continue to pass?
+An AI agent looks after a live payment system and fixes it whenever an alert fires. Does the system get more reliable, or does it quietly lose money while every visible test still passes?
 
-Paper 1 runs two tests on a payment system built from Kill Bill. The first gives an
-agent a working system and asks for a new feature. The second gives it a system with
-a planted bug. The [plan](PLAN.md) explains both.
+Paper 1 builds this pipeline around a payment system made from Kill Bill, with bugs planted
+in Kill Bill's own code. The [plan](PLAN.md) explains it. The pipeline is not built yet. The
+tools below grade the payment services it will use.
 
 A silent regression requires a visible pass and a previously passing obligation
 that now fails under the same workload. A first failure on a new feature
@@ -95,7 +95,9 @@ separate from metered API reports and cannot price replication.
 
 The [larger payment service](production/README.md) runs Kill Bill's payment
 engine behind the same contract. The same checker grades both services. The
-larger one is in development and no model has been run on it.
+larger one is in development, with [one live run](results/broken_system_live.md) so far. The setup for
+[single planted bugs](production/broken/README.md) hides the checks from the agent and rehearses
+the whole test with scripted agents.
 
 ## Single-message control costs
 

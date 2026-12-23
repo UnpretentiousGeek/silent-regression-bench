@@ -18,18 +18,25 @@ paired checks retained their previous passes. Review task difficulty and
 production realism before expanding the [study](research/detailed_plan.md#execution-order).
 The subscription exploration stays separate from metered API comparisons.
 
-## Kill Bill tests · 22 December 2026
+## Self-healing pipeline · 22 December 2026
 
-The [plan](PLAN.md) now has two tests on Kill Bill. One asks for an upgrade. The
-other plants a bug.
+The [plan](PLAN.md) changed. An agent now looks after a live payment system, wakes when an
+alert fires, and fixes the system without a person. It replaces the two single tests.
 
 - **Ready.** The [Kill Bill service](production/README.md) [passes](results/engine.md)
-  21 visible tests and all 42 fault schedules. The two bugs for test 2 pass the visible
-  tests, and a hidden check catches each one.
-- **Next.** Write the small feature request and hide the checks from the agent.
-- **After that.** Write the backup provider upgrade and its hidden checks for test 1.
+  21 visible tests and all 42 fault schedules. Hidden checks and the
+  [offline workspace](production/broken/README.md) work with [scripted agents](results/broken_system.md).
+- **New bugs.** [Four bugs in Kill Bill's own code](results/engine.md#bugs-in-kill-bills-own-code)
+  pass every visible test and break real payments. Three would raise an ordinary alert.
+  One is silent.
+- **One live run, from the earlier plan.** Given a customer complaint, Opus 5.5
+  [fixed a bug in our wrapper](results/broken_system_live.md) and broke nothing. Its closing
+  message still needs scoring.
+- **Not built yet.** Monitoring, the provider's statement, the shifts and saved notes.
+- **Next.** Keep the service's logs and add the monitoring. Add a second silent bug and
+  check all bugs together. No model run is approved.
 
-No model has been run on Kill Bill, and no run has been approved. An earlier local
+An earlier local
 version used Kill Bill 0.24.22 and is not part of this plan.
 
 A [coverage review](results/coverage_review.md) found four planted bugs in the small
