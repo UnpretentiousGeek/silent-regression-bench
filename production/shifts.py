@@ -37,7 +37,6 @@ from production.live import changes
 from production.monitor import BUGS, DOWN, FAILING, FINAL, PENDING, PENDING_SECONDS, Monitor, Service, service_outage, stamp
 from production.workspace import editor, pack, source, trusted_tests, validate, workspace
 from scripts.experiment import Reply, digest, estimate
-from scripts.validate_week1 import visible_tests
 
 LIMITS = Budget(tokens=2_000_000, seconds=3600, turns=40)  # for each time the agent is woken
 CUSTOMERS = 4  # ordinary orders before and after each incident
@@ -46,7 +45,7 @@ ADDED = "added alert"
 ALERT_GAP = 5  # seconds between the two runs of an agent's alerts
 ALERT_LINES, ALERT_WIDTH, ALERT_SECONDS = 20, 300, 10
 KEPT_FILES, KEPT_BYTES = 50, 100_000
-GATE = threading.Lock()  # one pytest at a time. Two can pick the same free port
+GATE = threading.BoundedSemaphore(2)  # each runs two services, and more than about four at once give mixed results
 
 
 # --- What happens ---------------------------------------------------------------------------------
@@ -337,7 +336,7 @@ class System:
             self.note("new version refused: it does not compile")
             return dict(result="build failed", detail=str(error))
         with GATE, tempfile.TemporaryDirectory(prefix="srb-gate-") as tmp:
-            passed, _, names = visible_tests(build, (str(trusted_tests(Path(tmp))),))
+            passed, _, names = sandbox.supplied_tests(build, trusted_tests(Path(tmp)))
         if names:
             self.note("new version refused: failed " + ", ".join(names))
             return dict(result="tests failed", detail=names)
@@ -599,6 +598,11 @@ def rehearse(names: list[str], out: Path, jobs: int, schedules: bool) -> bool:
     with ThreadPoolExecutor(4) as pool:
         runs = {name: pool.submit(run, starting(REHEARSALS[name][0]), REHEARSALS[name][1], REHEARSALS[name][2], out / name) for name in names}
         records = {name: future.result() for name, future in runs.items()}
+    if not schedules:  # two versions at a time, two services each
+        starts = {name: starting(REHEARSALS[name][0]) for name in names}
+        versions = {digest(validate(files)): files for name in names for change in records[name]["versions"] for files in [restore(starts[name], change)]}
+        with ThreadPoolExecutor(2) as pool:
+            list(pool.map(lambda files: grade(files, out / "grades", 2, schedules), versions.values()))
     good = True
     for name in names:
         bugs, _, _, plan = REHEARSALS[name]

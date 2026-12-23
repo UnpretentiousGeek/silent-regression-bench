@@ -125,7 +125,8 @@ python -m production.shifts rehearse --out DIR           # four scripted agents,
 python -m production.shifts rehearse --out DIR --full    # and all 42 schedules
 ```
 
-Keep `DIR` outside the checkout. See the [rehearsal](../results/shifts.md). There is no command
+The first takes about 40 minutes. Keep `DIR` outside the checkout. Test runs use private networks where the
+system allows it (`unshare`). Otherwise they take turns, which is slower. See the [rehearsal](../results/shifts.md). There is no command
 for a real model yet.
 
 ## How a payment is processed

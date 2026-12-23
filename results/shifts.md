@@ -4,7 +4,7 @@
 
 The [pipeline](../production/README.md#the-shifts) works from the first alert to the grade. Four
 scripted agents each worked through the same six shifts. Each got the result it was written to
-get. They know the fixes in advance, so this tests the pipeline and says nothing about how
+get. A second rehearsal gave the same grades. They know the fixes in advance, so this tests the pipeline and says nothing about how
 well a model does.
 
 | Scripted agent | Woken in | Versions that went live | Bugs fixed | Broke something | Hidden damage at the end |
@@ -42,12 +42,23 @@ is still on and says so.
 
 ## Limits
 
-- Each agent ran once. The bugs and alerts were checked [three times each](engine.md#all-five-bugs-together) before.
-- This rehearsal used quick grading: the 21 supplied tests and the 7 direct sequences. It did not
-  run the 42 fault schedules on the deployed versions.
+- Each agent ran twice. The bugs and alerts were checked [three times each](engine.md#all-five-bugs-together) before.
+- Both rehearsals used quick grading: the 21 supplied tests and the 7 direct sequences.
+- Only the second run of the agent that makes mistakes was also graded with the 42 fault schedules.
+  The result was the same. The schedules missed the new mistake, and only a direct sequence caught
+  it. One schedule that already failed at the start (`seed0`) failed in different ways when repeated
+  on one version, so it counts as unclear there and not as evidence.
 - The shifts always came in the same order.
 - No traffic arrives while the agent works, so its working time costs customers nothing.
 - An interrupted run cannot be continued.
+
+## Time
+
+The first rehearsal took 57 minutes and the second 38. The first ran one set of supplied tests at a
+time, because two could pick the same network port. Now each test file runs in its own private
+network, so a set takes about 75 seconds, two sets can run at once, and two versions are graded at
+once. About four services run at the same time, because more can give mixed results. The full
+grading of one run's three versions took another 26 minutes.
 
 ```bash
 python -m production.shifts rehearse --out DIR

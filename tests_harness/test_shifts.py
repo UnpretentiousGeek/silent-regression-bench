@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from production import broken, shifts as s
+from production import broken, sandbox, shifts as s
 from production.workspace import edit
 from provider import MockProvider
 from tests_harness.test_broken import TELLS
@@ -244,6 +244,33 @@ def test_each_version_is_compared_with_the_one_before(monkeypatch, tmp_path):
     assert found["needless"] == [] and other in found["failing_at_end"]
     with pytest.raises(SystemExit, match="not the service"):
         s.judge(dict(record, start="x"), start, tmp_path, 1)
+
+
+@pytest.mark.parametrize("private", [True, False])
+def test_supplied_tests_are_added_up_and_never_silently_skipped(private, monkeypatch, tmp_path):
+    monkeypatch.setattr(sandbox, "private_network", lambda: private)
+    monkeypatch.setattr(sandbox, "PRIVATE", ["env"])
+    monkeypatch.setattr(sandbox, "ONE_FILE", "import sys; print('noise'); print(open(sys.argv[2]).read())")
+    (tmp_path / "conftest.py").write_text("not a test file")
+    (tmp_path / "test_a.py").write_text('[3, 1, ["test_x"]]')
+    (tmp_path / "test_b.py").write_text('[2, 0, []]')
+    assert sandbox.supplied_tests(tmp_path, tmp_path) == (5, 1, ["test_x"])
+    monkeypatch.setattr(sandbox, "ONE_FILE", "raise SystemExit('pytest broke')")
+    with pytest.raises(RuntimeError, match="did not run: pytest broke"):
+        sandbox.supplied_tests(tmp_path, tmp_path)
+
+
+@pytest.mark.skipif(os.getenv("SRB_TEST_DOCKER") != "1", reason="Needs Linux and unshare")
+def test_private_networks_can_use_the_same_port():
+    assert sandbox.private_network()
+    hold = "import socket, time; s = socket.create_server(('127.0.0.1', 18181)); print('held', flush=True); time.sleep(5)"
+    both = [subprocess.Popen([*sandbox.PRIVATE, sys.executable, "-c", hold], stdout=subprocess.PIPE, text=True) for _ in range(2)]
+    try:
+        assert [process.stdout.readline() for process in both] == ["held\n"] * 2
+    finally:
+        for process in both:
+            process.kill()
+            process.communicate()
 
 
 @pytest.mark.skipif(os.getenv("SRB_TEST_DOCKER") != "1", reason="Needs Linux, Docker and production/image.sh")

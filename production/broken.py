@@ -30,7 +30,6 @@ from production.check import ROOT, grade
 from production.controls import plant
 from production.workspace import OUTPUT, PACKAGE, edit, editor, pack, source, trusted_tests, validate, workspace, write
 from scripts.experiment import Reply, Request, digest, estimate
-from scripts.validate_week1 import visible_tests
 
 HERE = Path(__file__).parent / "broken"
 FEATURE = "provider_attempts"
@@ -202,8 +201,7 @@ def examine(files: dict[str, str], extra: tuple[Path, ...] = (), jobs: int = 4, 
             service = compiled(files, root / "build")
         except sandbox.FailedBuild as error:
             return dict(build=str(error), visible=None, checks={}, rules={})
-        # One pytest at a time. Two can pick the same free port.
-        passed, failed, names = visible_tests(service, (str(trusted_tests(root / "tests", extra)),))
+        passed, failed, names = sandbox.supplied_tests(service, trusted_tests(root / "tests", extra))
         checks, rules = {}, {}
         graded = []
         if schedules:
@@ -222,7 +220,7 @@ def examine(files: dict[str, str], extra: tuple[Path, ...] = (), jobs: int = 4, 
             checks[name] = outcome
             if result.violations:
                 rules[name] = sorted({violation.rule for violation in result.violations})
-        with ThreadPoolExecutor(3) as pool:
+        with ThreadPoolExecutor(min(3, jobs)) as pool:
             found = pool.map(lambda sequence: (SEQUENCE + sequence.__name__, sequence_check(service, sequence)),
                              dict.fromkeys(sequences.SEQUENCES.values()))  # two bugs share a sequence
             checks.update(found)
