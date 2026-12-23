@@ -13,7 +13,7 @@ contract and the first upgrade, partial refunds.
 | [`engine/host/`](engine/host/java/org/killbill/bench) | Our service around it, about 1,150 lines |
 | [`engine/pom.xml`](engine/pom.xml) | Other Kill Bill modules as pinned 0.25.4 libraries |
 | [`check.py`](check.py) | Builds the service and grades it |
-| [`controls.py`](controls.py) | Plants known bugs, four of them in Kill Bill's own code, and reports which ones the grader catches |
+| [`controls.py`](controls.py) | Plants known bugs, five of them in Kill Bill's own code, and reports which ones the grader catches |
 | [`sequences.py`](sequences.py) | Runs failure sequences that no schedule covers |
 | [`monitor.py`](monitor.py) | Watches the running service, raises alerts and writes the provider's statement |
 | [`tickets.py`](tickets.py) | Checks that each draft support ticket describes real behavior |
@@ -69,10 +69,11 @@ That is left for the agent to notice. Statement times are when the monitor first
 about a second late at most.
 
 ```bash
-python -m production.monitor --out DIR     # needs Linux, Docker and image.sh
+python -m production.monitor --out DIR     # each bug alone. Needs Linux, Docker and image.sh
+python -m production.monitor --together    # all bugs at once, then each one fixed in turn
 ```
 
-This runs the correct service and the four bugs in Kill Bill's own code, and shows
+The first command runs the correct service and the five bugs in Kill Bill's own code, and shows
 [which alerts each one raises](../results/engine.md#which-alerts-fire). Service logs are not kept during
 grading. The harness compares failure messages, which quote the log, and its timestamps
 would make a real failure look unstable.

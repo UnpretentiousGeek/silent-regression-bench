@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 
 from production import broken, monitor as m, sandbox, sequences
+from production.controls import BUGS, plant
 from provider import MockProvider
 
 CHARGE = json.dumps({"order_id": "a b"}).encode()
@@ -169,6 +170,21 @@ def test_kept_log_is_limited(tmp_path, monkeypatch):
         sandbox.keep_log(io.BufferedReader(io.BytesIO(text)), path)
     assert path.read_bytes() == b"third"
     assert path.with_name("service.log.1").read_bytes() == b"firstagain"
+
+
+def test_all_bugs_fit_in_one_service(tmp_path):
+    together = plant(m.BUGS, tmp_path / "engine")
+    for name in m.BUGS:
+        text = (together / BUGS[name].file).read_text()
+        assert BUGS[name].new in text and BUGS[name].old not in text
+
+
+def test_expected_result_follows_the_bug_that_the_sequence_exposes():
+    large, crash = sequences.large_payment, sequences.crash_during_provider_call
+    assert m.expected((), large) == dict(kept=True, fired=set(), active=set(), off_by=0)
+    assert m.expected(m.BUGS, large) == dict(kept=True, fired=set(), active=set(), off_by=-506)
+    assert m.expected(m.BUGS, crash)["active"] == {m.PENDING}
+    assert m.expected(("large_amount_cut_short",), crash) == m.expected((), crash)
 
 
 @pytest.mark.skipif(os.getenv("SRB_TEST_DOCKER") != "1", reason="Requires Linux Docker and production/image.sh")

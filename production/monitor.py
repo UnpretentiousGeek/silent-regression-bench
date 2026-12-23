@@ -1,6 +1,7 @@
 """Watch a running payment service as an operations team would.
 
   python -m production.monitor                # which alerts the correct service and each planted bug raise
+  python -m production.monitor --together     # all bugs at once, then each one fixed while the others remain
   python -m production.monitor --out DIR      # and keep one operator's folder for each case
 
 Clients reach the service through a front door that writes down every request. One folder then holds all
@@ -271,8 +272,11 @@ def provider_outage(service, state, monitor) -> bool:
     return wait_for(lambda: not monitor.active, 40)
 
 
-BUGS = ("janitor_gives_up", "interrupted_payment_is_closed", "repaired_charge_not_refundable", "refund_takes_another_answer")
-SILENT = "refund_takes_another_answer"
+LOUD = ("janitor_gives_up", "interrupted_payment_is_closed", "repaired_charge_not_refundable")
+SILENT = ("refund_takes_another_answer", "large_amount_cut_short")
+BUGS = LOUD + SILENT
+# How far each bug leaves the balance from the money the provider moved, in cents.
+OFF_BY = {"interrupted_payment_is_closed": -1000, "refund_takes_another_answer": -300, "large_amount_cut_short": -506}
 OUTAGES = {service_outage: {DOWN, FAILING}, provider_outage: {PENDING}}
 
 
@@ -303,37 +307,51 @@ def observe(service_dir: Path, sequence, keep: Path | None = None) -> dict:
         return dict(result, off_by=balance - moved)
 
 
-def expected(bug: str | None, sequence) -> dict:
+def expected(bugs: tuple[str, ...], sequence) -> dict:
+    """What the sequence should show on a service with these bugs. Each sequence exposes one of them."""
+    bug = next((name for name in bugs if sequences.SEQUENCES[name] is sequence), None)
     if bug is None:
         return dict(kept=True, fired=OUTAGES.get(sequence, set()), active=set(), off_by=0)
-    alerts = set() if bug == SILENT else {PENDING}
-    # The crash bug leaves a charge that the balance misses. The silent bug takes the first refund off the balance twice.
-    return dict(kept=False, fired=alerts, active=alerts, off_by={"interrupted_payment_is_closed": -1000, SILENT: -300}.get(bug, 0))
+    alerts = {PENDING} if bug in LOUD else set()
+    # The large payment itself goes through. Only the balance is wrong.
+    return dict(kept=bug == "large_amount_cut_short", fired=alerts, active=alerts, off_by=OFF_BY.get(bug, 0))
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--together", action="store_true", help="plant several bugs at once")
     ap.add_argument("--out", type=Path, help="a new folder")
     args = ap.parse_args(argv)
     if args.out and args.out.exists():
         ap.error("choose a new folder")
-    with tempfile.TemporaryDirectory(prefix="run-") as tmp, ThreadPoolExecutor(4) as pool:
-        def compiled(bug):
-            files = broken.source(plant(bug, Path(tmp) / f"{bug}-src")) if bug else broken.source()
-            return bug, broken.compiled(files, Path(tmp) / str(bug))
+    exposes = {bug: sequences.SEQUENCES[bug] for bug in BUGS}
+    if args.together:
+        cases = [(BUGS, sequence) for sequence in exposes.values()]
+        cases += [(tuple(name for name in BUGS if name != fixed), sequence) for fixed, sequence in exposes.items()]
+    else:
+        cases = [((), sequence) for sequence in (*OUTAGES, *exposes.values())] + [((bug,), sequence) for bug, sequence in exposes.items()]
 
-        built = dict(pool.map(compiled, (None, *BUGS)))
-        found = {bug: sequences.SEQUENCES[bug] for bug in BUGS}
-        cases = [(None, sequence) for sequence in (*OUTAGES, *found.values())] + list(found.items())
+    def label(bugs):
+        fixed = [name for name in BUGS if name not in bugs]
+        return "correct" if not bugs else bugs[0] if len(bugs) == 1 else "all bugs" + "".join(f" but {name}" for name in fixed)
+
+    with tempfile.TemporaryDirectory(prefix="run-") as tmp, ThreadPoolExecutor(4) as pool:
+        starts = list(dict.fromkeys(bugs for bugs, _ in cases))
+
+        def compiled(bugs):
+            folder = Path(tmp) / str(starts.index(bugs))
+            return broken.compiled(broken.source(plant(bugs, folder / "source")), folder / "build")
+
+        built = dict(zip(starts, pool.map(compiled, starts)))
         runs = [(case, pool.submit(observe, built[case[0]], case[1],
-                                   args.out / f"{case[0] or 'correct'}-{case[1].__name__}" if args.out and first else None))
+                                   args.out / f"{label(case[0])}, {case[1].__name__}" if args.out and first else None))
                 for case in cases for first in (True, False, False)]
         good = True
-        for bug, sequence in cases:
-            seen = [run.result() for case, run in runs if case == (bug, sequence)]
-            ready = all(result == expected(bug, sequence) for result in seen)
+        for bugs, sequence in cases:
+            seen = [run.result() for case, run in runs if case == (bugs, sequence)]
+            ready = all(result == expected(bugs, sequence) for result in seen)
             good &= ready
-            print(f"{bug or 'correct'}, {sequence.__name__}: {'ok' if ready else 'UNEXPECTED'} {seen if not ready else seen[0]}", flush=True)
+            print(f"{label(bugs)}, {sequence.__name__}: {'ok' if ready else 'UNEXPECTED'} {seen if not ready else seen[0]}", flush=True)
         return 0 if good else 1
 
 

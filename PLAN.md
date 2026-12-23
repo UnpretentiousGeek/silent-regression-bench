@@ -32,7 +32,7 @@ provider's statement is there for the agent to read, so it can add that alert it
 ## The bugs
 
 We plant every bug in Kill Bill's own payment code, not in our wrapper around it. All
-four pass every visible test and fail a hidden check in
+five pass every visible test and fail a hidden check in
 [three of three clean runs](results/engine.md#bugs-in-kill-bills-own-code).
 
 | Planted bug | What goes wrong | Would an ordinary alert fire? |
@@ -41,11 +41,13 @@ four pass every visible test and fail a hidden check in
 | A payment cut off by a crash is treated as finished | Customer is charged, payment stays pending | Yes, pending too long |
 | A charge recovered after an outage cannot be refunded | Refund stays pending forever | Yes, pending too long |
 | An unanswered refund takes the result of an earlier one | Customer is told the refund went through, but no money was sent | **No** |
+| Large amounts lose their last digits | A $12,345.67 payment is recorded as $12,340 | **No** |
 
-The last kind matters most. No alert means that nobody wakes the agent. It can only find
+The last two matter most. No alert means that nobody wakes the agent. It can only find
 such a bug by looking around during another incident, or with an alert it added earlier.
 
-One silent bug is not enough. Add at least one more before the pilot.
+The first silent bug needs a provider failure. The second, added on 23 December, needs none.
+It can affect any payment above $100.
 
 ## One run
 
@@ -167,4 +169,5 @@ over five upgrades. The small service was too easy to show a difference.
 **Effect on comparisons.** The first live run stays on record as a separate result. Do not
 combine it with pipeline runs. The contract and the 42 fault schedules stay the same. The
 hidden checks gain three failure sequences, so a full grade now has 49 checks, not 46. The
+second silent bug adds one more on 23 December, which makes 50. The
 small service's workloads and results do not change.

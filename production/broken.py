@@ -183,7 +183,7 @@ def steady(files: dict[str, str], checks: list[str], jobs: int = 4) -> list[str]
 
 
 def examine(files: dict[str, str], extra: tuple[Path, ...] = (), jobs: int = 4) -> dict:
-    """Every check on one version of the service: visible tests, 42 schedules, 3 direct sequences and the
+    """Every check on one version of the service: visible tests, 42 schedules, the direct sequences and the
     charge-only schedule for a lost response. Without refunds, a refund mistake cannot hide a fixed charge."""
     sandbox.install()
     with tempfile.TemporaryDirectory(prefix="srb-grade-") as tmp:

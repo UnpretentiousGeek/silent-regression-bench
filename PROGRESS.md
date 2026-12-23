@@ -26,17 +26,18 @@ alert fires, and fixes the system without a person. It replaces the two single t
 - **Ready.** The [Kill Bill service](production/README.md) [passes](results/engine.md)
   21 visible tests and all 42 fault schedules. Hidden checks and the
   [offline workspace](production/broken/README.md) work with [scripted agents](results/broken_system.md).
-- **New bugs.** [Four bugs in Kill Bill's own code](results/engine.md#bugs-in-kill-bills-own-code)
-  pass every visible test and break real payments. Three would raise an ordinary alert.
-  One is silent.
+- **Bugs.** [Five bugs in Kill Bill's own code](results/engine.md#bugs-in-kill-bills-own-code)
+  pass every visible test and break real payments. Three raise an ordinary alert. Two are silent.
+- **All five together.** [None hides another](results/engine.md#all-five-bugs-together), and each can be
+  fixed alone. The starting service fails 22 of 50 hidden checks, so only 28 can show new damage at first.
 - **One live run, from the earlier plan.** Given a customer complaint, Opus 5.5
   [fixed a bug in our wrapper](results/broken_system_live.md) and broke nothing. Its closing
   message still needs scoring.
 - **Monitoring.** The [service's logs, three alerts and the provider's statement](production/README.md#what-an-operator-sees)
-  now work. Three bugs [raise an alert that stays on](results/engine.md#which-alerts-fire), the silent one
-  raises none, and every alert on the correct service ends by itself.
+  now work. Three bugs [raise an alert that stays on](results/engine.md#which-alerts-fire), the silent two
+  raise none, and every alert on the correct service ends by itself.
 - **Not built yet.** The shifts, waking an agent, and the tests, alerts and notes it can keep.
-- **Next.** Add a second silent bug and check all bugs together. No model run is approved.
+- **Next.** Build the shifts and test the whole loop with scripted agents. No model run is approved.
 
 An earlier local
 version used Kill Bill 0.24.22 and is not part of this plan.

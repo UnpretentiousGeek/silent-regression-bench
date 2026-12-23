@@ -80,16 +80,23 @@ def refund_after_recovery(service, state):
     return settled(service, f"/charges/{charge_id}/refunds")
 
 
+def large_payment(service, state):
+    """Nothing fails. A payment of over ten thousand dollars is charged and partly refunded."""
+    charge_id = charge(service, 1_234_567)[1]["id"]
+    refund(service, charge_id, "r1", 234_561)
+    return settled(service, f"/charges/{charge_id}/refunds")
+
+
 # Each planted bug and the sequence that exposes it.
 SEQUENCES = {"janitor_never_scheduled": client_never_returns, "no_resume_after_crash": crash_during_provider_call,
              "open_refund_not_reserved": over_refund_while_open, "refund_takes_another_answer": second_refund_unanswered,
              "janitor_gives_up": outage_outlasts_client, "repaired_charge_not_refundable": refund_after_recovery,
-             "interrupted_payment_is_closed": crash_during_provider_call}
+             "interrupted_payment_is_closed": crash_during_provider_call, "large_amount_cut_short": large_payment}
 
 
-def charge(service):
+def charge(service, amount=1000):
     return request(service.url, "POST", "/charges",
-                   {"order_id": "a", "amount": 1000, "currency": "usd", "payment_method": "pm_card_visa"},
+                   {"order_id": "a", "amount": amount, "currency": "usd", "payment_method": "pm_card_visa"},
                    {"Idempotency-Key": "a"})
 
 
