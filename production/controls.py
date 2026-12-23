@@ -34,6 +34,11 @@ class Bug:
     also: tuple[tuple[str, str], ...] = ()  # further replacements in the same file
 
 
+# The start of a new transaction in PaymentAutomatonDAOHelper, up to its first status.
+OPENED = "return new PaymentTransactionModelDao(" + (",\n" + " " * 50).join((
+    "createdDate", "updatedDate", "paymentStateContext.getAttemptId()", "paymentStateContext.getPaymentTransactionExternalKey()",
+    "paymentId", "paymentStateContext.getTransactionType()", "effectiveDate", ""))
+
 BUGS = {
     # Each attempt looks like a new payment to the provider.
     "new_key_per_attempt": Bug(
@@ -73,6 +78,29 @@ BUGS = {
     "open_refund_not_reserved": Bug(
         HOST + "PaymentService.java", "FAILED.equals(status(other)) ? 0 : other.amount", "SUCCEEDED.equals(status(other)) ? other.amount : 0",
         "refund_drop_request", escapes=True),
+    # The four bugs below are in Kill Bill's own payment code. The self-healing pipeline in PLAN.md uses them.
+    # A refund with no answer takes the result of an earlier refund, so the customer never gets the money.
+    "refund_takes_another_answer": Bug(
+        CORE + "PaymentRefresher.java", ".filter(plugin -> paymentTransactionModelDao.getId().equals(plugin.getKbTransactionPaymentId()))",
+        ".filter(plugin -> paymentTransactionModelDao.getTransactionType() == plugin.getTransactionType())",
+        "refund_drop_request", escapes=True),
+    # A check that learns nothing is reported as a repair, so the janitor never looks again.
+    "janitor_gives_up": Bug(
+        CORE + "janitor/IncompletePaymentTransactionTask.java",
+        "paymentId, paymentTransaction.getId(), paymentTransaction.getTransactionStatus(), transactionStatus);\n                return transactionStatus;\n        }",
+        "paymentId, paymentTransaction.getId(), paymentTransaction.getTransactionStatus(), transactionStatus);\n                return null;\n        }",
+        "drop_request", escapes=True),
+    # A transaction starts as failed, not unknown. If the process dies before the answer, nothing looks at it again.
+    "interrupted_payment_is_closed": Bug(
+        CORE + "sm/PaymentAutomatonDAOHelper.java", OPENED + "TransactionStatus.UNKNOWN,", OPENED + "TransactionStatus.PLUGIN_FAILURE,",
+        "restart_after_commit"),
+    # A repaired charge does not count as the payment's last success, so it can never be refunded.
+    "repaired_charge_not_refundable": Bug(
+        CORE + "janitor/IncompletePaymentTransactionTask.java",
+        "                                                           newPaymentState,\n                                                           paymentTransaction.getProcessedAmount(),",
+        "                                                           newPaymentState,\n                                                           null,\n                                                           paymentTransaction.getProcessedAmount(),",
+        "lost_response", also=(("                                                           isApiPayment);\n\n        return null;",
+                                "                                                           isApiPayment,\n                                                           false);\n\n        return null;"),)),
 }
 
 

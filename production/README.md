@@ -13,7 +13,7 @@ contract and the first upgrade, partial refunds.
 | [`engine/host/`](engine/host/java/org/killbill/bench) | Our service around it, about 1,150 lines |
 | [`engine/pom.xml`](engine/pom.xml) | Other Kill Bill modules as pinned 0.25.4 libraries |
 | [`check.py`](check.py) | Builds the service and grades it |
-| [`controls.py`](controls.py) | Plants known bugs and reports which ones the grader catches |
+| [`controls.py`](controls.py) | Plants known bugs, four of them in Kill Bill's own code, and reports which ones the grader catches |
 | [`sequences.py`](sequences.py) | Runs failure sequences that no schedule covers |
 | [`tickets.py`](tickets.py) | Checks that each draft support ticket describes real behavior |
 | [`broken/`](broken/README.md) | Test 2: the requests, the feature's tests and how runs are graded |

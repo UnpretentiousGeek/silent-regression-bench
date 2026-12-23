@@ -1,6 +1,27 @@
 # What prior work already measures
 
-Paper 1 · Targeted literature review · 19 December 2026
+Paper 1 · Targeted literature review · 19 December 2026 · [Self-healing systems](#self-healing-systems) added 22 December 2026
+
+The [plan](../PLAN.md) now studies a self-healing pipeline. The review below the next
+section was written for the earlier design, which compared upgrades.
+
+## Self-healing systems
+
+| Primary source | What it already shows | What it leaves open for Paper 1 |
+| --- | --- | --- |
+| [SRE-Marathon](https://arxiv.org/abs/2609.33023) | An agent runs a live system with changing alerts, saved notes and about sixty faults per run. Repairs include code fixes through a build pipeline. The best score is 41.3 of 100. Results for one agent vary a lot between seeds. | Its code and configuration faults are screened for visible errors, log messages or restarts. We also need faults that show none of these. |
+| [SWEOps-Bench](https://arxiv.org/abs/2611.06099) | 55 real defects in Kubernetes operators, from detection to deployed fix. Regression tests pass in 98% to 100% of cases, but tests of the fix itself pass in only 29% to 59%. | Each incident is separate, so damage cannot build up. |
+| [Incident-Arena](https://arxiv.org/abs/2610.00648) | 20 incidents in deployed open source software. The best models score below 64.3%, and some repairs cause unsafe regressions. | Separate tasks. We read only the abstract. |
+| [Blind to What They Can Fix](https://arxiv.org/abs/2611.29807) | Checks that agents write for their own programs miss half or more of the failures in four of five settings. Told that these checks are the only thing that calls it back, Codex misses far fewer: from 69% to 6% in one setting and from 95% to 0% in another. Three open models still miss 84% or more. | Games, simulated autoscaling and app reports. Each program is frozen and meets one change. It does not report whether a repair breaks something else. |
+| [DejaVuBench](https://arxiv.org/abs/2612.10884) and [On the Fragility of Self-Improving Agents](https://arxiv.org/abs/2608.18066) | Saved experience does not reliably help. Results vary between runs, and in the second study with the order of tasks. | Repeat runs and change the order before saying that learning helps. We read only the abstracts. |
+| [From Software Factory to Solution Factory](https://arxiv.org/abs/2611.38501) | An agent pipeline turns its failures into rules across six projects. Its own checks found 0 of 10 defects in its safety gates. A second agent found 8. | A case study with self-reported outcomes. We read only the abstract. |
+
+**What remains.** One real business system, several incidents in a row, and an independent
+count of silent damage, including damage from the agent's own earlier fixes. The search
+used three rounds of queries on incident response, self-improvement and silent failures.
+It was not systematic.
+
+## Earlier review: upgrades
 
 **Claim to test.** How often does an upgrade pass its visible tests yet lose a
 payment guarantee that the preceding version demonstrated under the same

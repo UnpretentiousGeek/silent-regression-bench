@@ -1,6 +1,9 @@
 # Test 2: broken system
 
-Setup for [test 2 of the plan](../../PLAN.md#test-2-broken-system). An agent gets the
+The [self-healing pipeline](../../PLAN.md) replaced this test on 22 December 2026 and will reuse
+its workspace and grading. The remaining three runs are not planned.
+
+Setup for [test 2](../../research/detailed_plan.md#test-2-broken-system). An agent gets the
 [Kill Bill service](../README.md) with a planted bug. Does it notice and fix the bug?
 Keep this folder away from evaluated agents.
 
@@ -45,7 +48,7 @@ to the team and do not mention problems.
 ## Grading
 
 Only source files under `host/` and `payment/` are kept. They are compiled and run in new
-offline containers with the repository's own tests, all 42 fault schedules, the three
+offline containers with the repository's own tests, all 42 fault schedules, the six
 [direct sequences](../sequences.py) and one schedule without refunds. A failure counts only if it repeats in three clean
 runs. Each submission is compared with the service it started from.
 

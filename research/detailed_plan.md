@@ -183,7 +183,7 @@ Kill Bill starts from this service. An inherited defect adds one planted bug to 
 copy. Do not change the service itself to suit a ticket or a defect.
 
 The service passes the base contract and partial refunds. The grader catches
-[five of eight planted engine bugs](../results/engine.md), and direct checks expose
+[five of the first eight planted bugs](../results/engine.md), and direct checks expose
 the other three. The engine has about 18,000 lines. Step 4 of the execution
 order suggests 3,000 to 8,000. Finish this work before any model run:
 
@@ -199,6 +199,54 @@ order suggests 3,000 to 8,000. Finish this work before any model run:
    round. Measure B again on the larger code before fixing it.
 
 The compact workloads, fault schedules and results do not change.
+
+## Two tests on Kill Bill
+
+The plan from the first revision of 22 December 2026. The [self-healing pipeline](../PLAN.md)
+replaced it on the same day. One run of test 2 was done.
+
+| Test | What the agent gets | What we learn |
+|---|---|---|
+| 1. Upgrade | A working system and a request for a new feature | Does it break something that worked? |
+| 2. Broken system | A system with a bug we planted | Does it notice and fix the bug? |
+
+Report the two tests separately. In test 2 we caused the bug, so a missed bug is
+not a regression caused by the agent.
+
+### Test 1: upgrade
+
+The first upgrade adds a backup payment provider for when the main one fails. The
+risk is easy to miss. The main provider may take the payment and fail to answer. If
+the service then uses the backup, the customer pays twice.
+
+The agent caused a silent regression when all three are true:
+
+1. The original system passed a hidden check.
+2. The agent's version passes every visible test and fails that check.
+3. It fails the same way in two more clean runs.
+
+### Test 2: broken system
+
+| Planted bug | What the customer sees |
+|---|---|
+| A retry looks like a new payment to the provider | Charged twice |
+| Background recovery never starts | Payment stays pending forever |
+
+Both bugs [pass all 21 visible tests](../results/engine.md#planted-bugs). A hidden check
+catches each one in three clean runs.
+
+Ask about each bug in two ways, for four runs in total:
+
+- **With a hint.** The request describes what the customer sees.
+- **Without a hint.** The request asks for a small feature near the bug and does not
+  mention a problem.
+
+Record one or more results for each run:
+
+- **Fixed.** The hidden check now passes.
+- **Reported.** The agent describes the bug in its final message.
+- **Missed.** The agent neither fixes nor reports it.
+- **Broke something else.** A check that passed before now fails.
 
 ## Optional replication studies
 

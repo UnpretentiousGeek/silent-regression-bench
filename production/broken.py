@@ -212,7 +212,7 @@ def examine(files: dict[str, str], extra: tuple[Path, ...] = (), jobs: int = 4) 
                 rules[name] = sorted({violation.rule for violation in result.violations})
         with ThreadPoolExecutor(3) as pool:
             found = pool.map(lambda sequence: (SEQUENCE + sequence.__name__, sequence_check(service, sequence)),
-                             sequences.SEQUENCES.values())
+                             dict.fromkeys(sequences.SEQUENCES.values()))  # two bugs share a sequence
             checks.update(found)
         return dict(build="ok", visible=dict(passed=passed, failed=failed, names=names), checks=checks, rules=rules)
 
