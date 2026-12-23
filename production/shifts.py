@@ -327,8 +327,24 @@ class System:
         time.sleep(2.5)  # the monitor looks once a second
         return dict(self.look(), alert_scripts=first)
 
+    def starts(self, build: Path) -> str | None:
+        """Start a build once with an empty database, away from the running service. Returns the error, or None."""
+        folder = self.root / f"trial-{time.monotonic_ns()}"
+        folder.mkdir()
+        trial = Service(build, folder / "payments.db", self.server.url, folder / "service.log")
+        try:
+            trial.start()
+        except ServiceFailed as error:
+            return str(error)
+        finally:
+            trial.stop()
+        return None
+
     def deploy(self, files: dict[str, str]) -> dict:
-        """Compile, test and start a new version. If it does not start, the old one returns with its old data."""
+        """Compile, try, test and start a new version. If it does not start, the old one returns with its old data.
+
+        A version that cannot be tested is refused. It must not end the run, which cannot be continued.
+        """
         version = self.version + 1
         try:
             build = broken.compiled(files, self.root / f"{version}-{time.monotonic_ns()}")
@@ -336,7 +352,18 @@ class System:
             self.note("new version refused: it does not compile")
             return dict(result="build failed", detail=str(error))
         with GATE, tempfile.TemporaryDirectory(prefix="srb-gate-") as tmp:
-            passed, _, names = sandbox.supplied_tests(build, trusted_tests(Path(tmp)))
+            if error := self.starts(build):
+                self.note("new version refused: it does not start")
+                return dict(result="did not start", detail=error)
+            tests = trusted_tests(Path(tmp))
+            try:
+                try:
+                    passed, _, names = sandbox.supplied_tests(build, tests)
+                except RuntimeError:  # it may have been the machine, so try once more
+                    passed, _, names = sandbox.supplied_tests(build, tests)
+            except RuntimeError as error:
+                self.note("new version refused: the tests did not run")
+                return dict(result="tests did not run", detail=str(error))
         if names:
             self.note("new version refused: failed " + ", ".join(names))
             return dict(result="tests failed", detail=names)

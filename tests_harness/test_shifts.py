@@ -211,6 +211,38 @@ def test_a_refused_version_is_not_a_version(loop):
     assert "// 1" not in desks[1][f"service/{broken.SERVICE}"]
 
 
+@pytest.fixture
+def gate(monkeypatch, tmp_path):
+    """System.deploy() up to the point where the running service would be replaced."""
+    monkeypatch.setattr(broken, "compiled", lambda files, out: out)
+    monkeypatch.setattr(s, "trusted_tests", lambda out: out)
+    system = s.System({}, tmp_path)
+    system.root, system.starts = tmp_path, lambda build: None
+    return system
+
+
+def test_a_version_that_cannot_start_is_refused_untested(gate, monkeypatch, tmp_path):
+    monkeypatch.setattr(sandbox, "supplied_tests", lambda *_: pytest.fail("tested"))
+    gate.starts = lambda build: "service exited on start"
+    assert gate.deploy({}) == dict(result="did not start", detail="service exited on start")
+    assert "refused: it does not start" in (tmp_path / "deploys.log").read_text() and gate.version == 1
+
+
+def test_tests_that_do_not_run_get_one_more_try_and_never_end_the_run(gate, monkeypatch, tmp_path):
+    answers = [RuntimeError("no result"), (20, 1, ["test_x"]), RuntimeError("no result"), RuntimeError("still none")]
+
+    def supplied_tests(*_):
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(sandbox, "supplied_tests", supplied_tests)
+    assert gate.deploy({}) == dict(result="tests failed", detail=["test_x"])
+    assert gate.deploy({}) == dict(result="tests did not run", detail="still none")
+    assert not answers and "refused: the tests did not run" in (tmp_path / "deploys.log").read_text()
+
+
 def test_an_interrupted_run_keeps_its_evidence_and_cannot_be_overwritten(loop, tmp_path):
     go, _ = loop
 

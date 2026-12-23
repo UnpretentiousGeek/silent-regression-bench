@@ -101,8 +101,8 @@ the source, the contract, the tests, `INCIDENT.md` and a copy of the operator's 
 folder now also has `deploys.log` and `records.json`, which is what the service's own API says
 about every payment. No traffic arrives while the agent works.
 
-**Deploying.** The new version must compile and pass the 21 supplied tests. Then it replaces the
-running one and keeps the database. If it does not start, the old version returns with its old
+**Deploying.** The new version must compile, start with an empty database and pass the 21 supplied
+tests. Then it replaces the running one and keeps the database. If it does not start, the old version returns with its old
 data. The agent reads in `deploys.log` why a version was refused.
 
 **What it keeps.** Code changes always last. With learning, so do `NOTES.md`, new tests and its
