@@ -15,6 +15,7 @@ import socket
 import subprocess
 import tarfile
 import tempfile
+import threading
 import uuid
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -26,6 +27,7 @@ IMAGE = "srb-killbill:0.25.4"  # production/image.sh
 HARDENED = ["--pull=never", "--network=none", "--read-only", "--cap-drop=ALL",
             "--security-opt=no-new-privileges", "--log-driver=none"]
 CLASS_LIMIT = 64_000_000
+LOG_LIMIT = 8_000_000
 
 LAUNCHER = '''"""Starts the payment engine. Build {digest}."""
 # classes={classes}
@@ -33,6 +35,8 @@ import os
 
 os.execv("/opt/java/bin/java", ["java", "-XX:TieredStopAtLevel=1", "-XX:+UseSerialGC", "-Xshare:auto", "-Xmx512m",
                                 "-Dorg.slf4j.simpleLogger.defaultLogLevel=warn",
+                                "-Dorg.slf4j.simpleLogger.showDateTime=true",
+                                "-Dorg.slf4j.simpleLogger.dateTimeFormat=yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
                                 "-cp", "/classes:/opt/lib/*", "org.killbill.service.Main"])
 '''
 
@@ -77,10 +81,24 @@ def compile_source(archive: bytes, out: Path) -> Path:
     return service
 
 
-class EngineContainer(Container):
-    """The harness's container with the Java image, the compiled classes and room for a JVM."""
+def keep_log(stream, path: Path) -> None:
+    """Append a service's output to path. Older output moves to path.1, so a noisy service cannot fill the disk."""
+    with stream:
+        while chunk := stream.read1(65536):
+            if path.exists() and path.stat().st_size + len(chunk) > LOG_LIMIT:
+                path.replace(path.with_name(path.name + ".1"))
+            with path.open("ab") as out:
+                out.write(chunk)
 
-    def __init__(self, app, db, provider, port):
+
+class EngineContainer(Container):
+    """The harness's container with the Java image, the compiled classes and room for a JVM.
+
+    Output is discarded unless log is given. Grading must not keep it: the harness quotes the log in
+    its failures and compares them between runs, so timestamps would make a real failure look unstable.
+    """
+
+    def __init__(self, app, db, provider, port, log: Path | None = None):
         require_worker()
         found = re.search(r"^# classes=(/\S+)$", Path(app).read_text(), re.M)
         target = urlsplit(provider)
@@ -102,7 +120,12 @@ class EngineContainer(Container):
                                    (found[1], "/classes"), (bridge, "/bridge"), (state, "/state")):
                 command += ["--mount", f"type=bind,src={source},dst={inside}" + ("" if inside == "/state" else ",readonly")]
             self.proc = subprocess.Popen([*command, IMAGE, "python", "-I", "-B", "/relay.py"], stdin=subprocess.DEVNULL,
-                                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                                         stdout=subprocess.PIPE if log else subprocess.DEVNULL,
+                                         stderr=subprocess.STDOUT if log else subprocess.DEVNULL)
+            if log:
+                reader = threading.Thread(target=keep_log, args=(self.proc.stdout, log), daemon=True)
+                reader.start()
+                setup.callback(reader.join, 5)
             self.stack = setup.pop_all()
 
 

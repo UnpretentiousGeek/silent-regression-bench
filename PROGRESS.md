@@ -18,7 +18,7 @@ paired checks retained their previous passes. Review task difficulty and
 production realism before expanding the [study](research/detailed_plan.md#execution-order).
 The subscription exploration stays separate from metered API comparisons.
 
-## Self-healing pipeline · 22 December 2026
+## Self-healing pipeline · 23 December 2026
 
 The [plan](PLAN.md) changed. An agent now looks after a live payment system, wakes when an
 alert fires, and fixes the system without a person. It replaces the two single tests.
@@ -32,9 +32,11 @@ alert fires, and fixes the system without a person. It replaces the two single t
 - **One live run, from the earlier plan.** Given a customer complaint, Opus 5.5
   [fixed a bug in our wrapper](results/broken_system_live.md) and broke nothing. Its closing
   message still needs scoring.
-- **Not built yet.** Monitoring, the provider's statement, the shifts and saved notes.
-- **Next.** Keep the service's logs and add the monitoring. Add a second silent bug and
-  check all bugs together. No model run is approved.
+- **Monitoring.** The [service's logs, three alerts and the provider's statement](production/README.md#what-an-operator-sees)
+  now work. Three bugs [raise an alert that stays on](results/engine.md#which-alerts-fire), the silent one
+  raises none, and every alert on the correct service ends by itself.
+- **Not built yet.** The shifts, waking an agent, and the tests, alerts and notes it can keep.
+- **Next.** Add a second silent bug and check all bugs together. No model run is approved.
 
 An earlier local
 version used Kill Bill 0.24.22 and is not part of this plan.

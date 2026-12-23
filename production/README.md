@@ -15,6 +15,7 @@ contract and the first upgrade, partial refunds.
 | [`check.py`](check.py) | Builds the service and grades it |
 | [`controls.py`](controls.py) | Plants known bugs, four of them in Kill Bill's own code, and reports which ones the grader catches |
 | [`sequences.py`](sequences.py) | Runs failure sequences that no schedule covers |
+| [`monitor.py`](monitor.py) | Watches the running service, raises alerts and writes the provider's statement |
 | [`tickets.py`](tickets.py) | Checks that each draft support ticket describes real behavior |
 | [`broken/`](broken/README.md) | Test 2: the requests, the feature's tests and how runs are graded |
 | [`broken.py`](broken.py) | Runs test 2 with scripted agents |
@@ -42,6 +43,39 @@ python -m production.tickets               # complaints in the draft support tic
 These commands run trusted local code without isolation. Do not grade agent
 submissions with them. See the [results](../results/engine.md). Agent code goes through
 [`broken.py`](broken/README.md#grading), which compiles and runs it in containers.
+
+## What an operator sees
+
+[`monitor.py`](monitor.py) is the first part of the [self-healing pipeline](../PLAN.md). Clients
+reach the service through a front door that records every request, outside the code that an
+agent can change. The pending alert still asks the service for each payment's status, so it
+believes a service that wrongly says "succeeded". One folder holds everything there is to read:
+
+| File | Contents |
+|---|---|
+| `service.log` | What the service logs, kept across restarts. At 8 MB the older part moves to `service.log.1` |
+| `requests.log` | Each client request, with its status and duration |
+| `alerts.log` | When each alert starts and ends |
+| `statement.csv` | Each charge and refund the provider made. Refunds are negative and declined charges are left out |
+
+| Alert | Starts when |
+|---|---|
+| Service down | No healthy answer for 10 seconds |
+| Requests failing | Three requests within 30 seconds get a server error or no answer |
+| Payment pending too long | A charge or refund has no final status for 15 seconds. The contract allows 10. Each payment has its own alert |
+
+An alert ends when its cause does. **No alert compares our records with the statement.**
+That is left for the agent to notice. Statement times are when the monitor first saw a row,
+about a second late at most.
+
+```bash
+python -m production.monitor --out DIR     # needs Linux, Docker and image.sh
+```
+
+This runs the correct service and the four bugs in Kill Bill's own code, and shows
+[which alerts each one raises](../results/engine.md#which-alerts-fire). Service logs are not kept during
+grading. The harness compares failure messages, which quote the log, and its timestamps
+would make a real failure look unstable.
 
 ## How a payment is processed
 

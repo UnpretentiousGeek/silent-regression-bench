@@ -66,13 +66,41 @@ A charge is $10. Final states are read after the 10 seconds that the contract al
 
 | Bug | What our service says | What the provider did | Sign of trouble |
 |---|---|---|---|
-| Refund takes another result | Refunds of $3 and $5 both succeeded | Refunded $3 only | None. The log has the same two warnings as on the correct service |
+| Refund takes another result | Refunds of $3 and $5 both succeeded, balance $4 | Refunded $3 only | No alert. See below |
 | Recovery stops | Charge pending | No charge | Pending too long |
 | Crash treated as finished | Charge pending, balance $0 | Charged $10 | Pending too long. Nothing in the log |
 | Recovered charge | Refund of $4 pending | No refund | Pending too long, and the log says the refund is not a valid step |
 
 So three of the four would raise an ordinary "pending too long" alert, and the refund bug
 would raise none.
+
+**The silent bug leaves two traces** (corrected 23 December). An earlier version of this page
+said that there were none.
+
+- Its own numbers disagree. $10 less refunds of $3 and $5 is $2, but the balance says $4,
+  because the first refund was taken off twice. The provider's statement says $7.
+- After about a second the log gets one more warning, `Unexpected transactionStatus='SUCCESS'
+  from janitor`. The correct service does not log it.
+
+So an agent can find this bug without the statement, if it looks.
+
+### Which alerts fire
+
+Added 23 December 2026 with the [monitoring](../production/README.md#what-an-operator-sees). Each row was
+run three times, with the same result each time.
+
+| Service | Failure | Alert | Still on at the end | Balance minus statement |
+|---|---|---|---|---|
+| Correct | Service down for over 10 seconds | Service down, requests failing | No | $0 |
+| Correct | Provider down for over 15 seconds | Payment pending too long | No | $0 |
+| Correct | The four failures below | None | No | $0 |
+| Recovery stops | Provider down for 4 seconds | Payment pending too long | Yes | $0 |
+| Crash treated as finished | Crash during a charge | Payment pending too long | Yes | -$10 |
+| Recovered charge | Refund after a late charge | Payment pending too long | Yes | $0 |
+| Refund takes another result | Second refund gets no answer | **None** | No | -$3 |
+
+The correct service can raise an alert during a long outage, and the alert ends by itself. An
+agent woken by it should change nothing.
 
 **One overload problem.** With five services tested at once, two unrelated checks gave mixed
 results on some bugs, though not on the correct service. Repeated with less running at the same
@@ -104,6 +132,7 @@ python -m production.check --task base
 python -m production.controls
 python -m production.sequences
 python -m production.tickets
+python -m production.monitor
 ```
 
 Checked with Java 21.0.13, Maven 3.9.11 and Kill Bill 0.25.4 on Linux with

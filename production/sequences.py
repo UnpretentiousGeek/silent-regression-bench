@@ -106,8 +106,9 @@ def settled(service, path, count=1) -> bool:
     return False
 
 
-def keeps_rule(service_dir: Path, sequence) -> bool:
-    provider, state = MockProvider(), {"down": None, "crash": None}
+def failing_provider() -> tuple[ProviderServer, dict]:
+    """A provider that fails when a sequence says so through the returned state."""
+    state = {"down": None, "crash": None}
 
     def hook(stage, ctx):
         op = "refund" if ctx["op"] == "create_refund" else "charge"
@@ -117,8 +118,12 @@ def keeps_rule(service_dir: Path, sequence) -> bool:
             return "drop"
         return "drop" if stage == "request" and state["down"] == op else None
 
-    server = ProviderServer(provider, hook=hook)
-    server.start()
+    return ProviderServer(MockProvider(), hook=hook).start(), state
+
+
+def keeps_rule(service_dir: Path, sequence) -> bool:
+    server, state = failing_provider()
+    provider = server.provider
     with tempfile.TemporaryDirectory(prefix="srb-sequence-") as tmp:
         service = ServiceProcess(service_dir, Path(tmp) / "payments.db", server.url)
         try:
