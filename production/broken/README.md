@@ -107,4 +107,4 @@ sh production/image.sh python3       # once, needs the network and pytest
 python -m production.broken rehearse --out DIR
 ```
 
-Needs Linux and Docker. See the [results](../../results/broken_system.md).
+Needs Linux and Docker. See the [results](../../results/broken_system.md) and the [live runs](../../results/broken_system_live.md).

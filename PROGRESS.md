@@ -29,11 +29,13 @@ other plants a bug.
   work with [scripted agents](results/broken_system.md). The rehearsal found and fixed
   three problems, including a planted bug that sometimes failed a visible test.
 - **The live command is ready.** It is [set to Opus 5.5](production/broken/README.md#live-runs)
-  with limits for each run, and tested with a fake model only.
-- **Next.** Get approval for the four runs of test 2.
+  with limits for each run.
+- **First live run done.** Given the customer complaint, Opus 5.5 [fixed the "charged twice"
+  bug](results/broken_system_live.md) and broke nothing. One run cannot show a rate.
+- **Next.** Get approval for the other three runs of test 2, and score the closing messages.
 - **After that.** Write the backup provider upgrade and its hidden checks for test 1.
 
-No model has been run on Kill Bill, and no run has been approved. An earlier local
+An earlier local
 version used Kill Bill 0.24.22 and is not part of this plan.
 
 A [coverage review](results/coverage_review.md) found four planted bugs in the small

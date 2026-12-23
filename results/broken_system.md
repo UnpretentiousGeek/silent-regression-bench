@@ -3,7 +3,7 @@
 22 December 2026 · Scripted agents · Offline containers · No model runs
 
 The [setup for test 2](../production/broken/README.md) tells every outcome apart when
-scripted agents go through it. No model has been run.
+scripted agents go through it. [Live runs](broken_system_live.md) are reported separately.
 
 ## Starting services
 
@@ -76,8 +76,6 @@ The two runs took 18 minutes side by side, including grading both starting servi
 
 ## Not checked
 
-- No model has used the setup. The [limits for live runs](../production/broken/README.md#live-runs)
-  are a first choice.
 - The closing message is scored by a person. That has not been tried.
 - With the final "charged twice" bug, `test_provider_outage_then_retry` once got 202 instead
   of 201, in 160 runs. The correct service did not do this in 130 runs. The cause is unknown.
