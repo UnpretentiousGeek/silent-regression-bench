@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 
 from agentic import windows_cli
-from agentic.claude_cli import ClaudeCLI
+from agentic.claude_cli import CallFailed, ClaudeCLI
 from production import broken, live
-from scripts.experiment import Reply
+from scripts.experiment import Reply, Request
 
 GOOD = dict(build="ok", visible=dict(passed=21, failed=0, names=[]), rules={})
 NEW_FILE = "host/java/A.java"
@@ -180,4 +180,9 @@ def test_windows_cli_through_a_fake_api(tmp_path, monkeypatch):
     record = {}
     broken.work(agent, broken.starting(None), "text", (), live.LIMITS, record)
     assert commands == ["echo caf\u00e9 > service/x"]
+    (tmp_path / "replies.json").write_text(json.dumps(dict(root=windows_path(live.ROOT), model=live.MODEL, replies=[dict(refuse_once="ls")])))
+    with pytest.raises(CallFailed) as failed:
+        ClaudeCLI(live.MODEL, live.SYSTEM)(Request((), "", "text", 100_000, 0, seconds=60))
+    assert failed.value.refused == 429
+    assert ClaudeCLI(live.MODEL, live.SYSTEM)(Request((), "", "text", 100_000, 0, seconds=60)).source == "ls"
     assert (record["stop"], record["message"], record["input_tokens"], record["output_tokens"]) == ("submitted", "Fixed it.", 24, 4)

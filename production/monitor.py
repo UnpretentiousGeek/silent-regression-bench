@@ -201,8 +201,12 @@ class Monitor:
             try:
                 answer = json.loads(body) if status == 200 else {}
                 if path == "/balance":
+                    if type(answer["available"]) is not int:
+                        raise TypeError("No amount")
                     found["balance"] = answer["available"]
                 else:
+                    if not all(type(row["amount"]) is int and type(row["id"]) is type(row["status"]) is str for row in answer["data"]):
+                        raise TypeError("Not a list of payments")
                     found["refunds" if path.endswith("/refunds") else "charges"] += answer["data"]
             except (ValueError, KeyError, TypeError):
                 found["unreadable"].append(path)

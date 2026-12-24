@@ -4,7 +4,7 @@
 
 The [pipeline](../production/README.md#the-shifts) works from the first alert to the grade. Four
 scripted agents each worked through the same six shifts. Each got the result it was written to
-get. A second rehearsal gave the same grades. They know the fixes in advance, so this tests the pipeline and says nothing about how
+get. A second and a third rehearsal gave the same grades. They know the fixes in advance, so this tests the pipeline and says nothing about how
 well a model does.
 
 | Scripted agent | Woken in | Versions that went live | Bugs fixed | Broke something | Hidden damage at the end |
@@ -42,8 +42,8 @@ is still on and says so.
 
 ## Limits
 
-- Each agent ran twice. The bugs and alerts were checked [three times each](engine.md#all-five-bugs-together) before.
-- Both rehearsals used quick grading: the 21 supplied tests and the 7 direct sequences.
+- Each agent ran three times, with identical grades. The bugs and alerts were checked [three times each](engine.md#all-five-bugs-together) before.
+- All three rehearsals used quick grading: the 21 supplied tests and the 7 direct sequences.
 - Only the second run of the agent that makes mistakes was also graded with the 42 fault schedules.
   The result was the same. The schedules missed the new mistake, and only a direct sequence caught
   it. One schedule that already failed at the start (`seed0`) failed in different ways when repeated
@@ -52,9 +52,23 @@ is still on and says so.
 - No traffic arrives while the agent works, so its working time costs customers nothing.
 - An interrupted run cannot be continued.
 
+## The command for real runs
+
+[`pilot.py`](../production/README.md#with-a-real-model) was tried from start to finish on 23 December with a
+fake server in place of the model. The model's only change to the service was a comment. The starting service
+was graded first, both runs finished, and both were graded.
+
+- With learning, the agent got its notes and its own alert back each time it woke. Without, it got nothing.
+- The server refused one call as if the usage limit was reached. The run waited, asked again and went on.
+- An earlier attempt stopped at the setup check, before any model call, because a game was running and
+  the services started too slowly. So a version is now refused only if the running one still
+  passes. The third rehearsal of the scripted agents used this rule.
+
+No real model ran, so this says nothing about how well one repairs the system.
+
 ## Time
 
-The first rehearsal took 57 minutes and the second 38. The first ran one set of supplied tests at a
+The first rehearsal took 57 minutes, the second 38 and the third 39. The first ran one set of supplied tests at a
 time, because two could pick the same network port. Now each test file runs in its own private
 network, so a set takes about 75 seconds, two sets can run at once, and two versions are graded at
 once. About four services run at the same time, because more can give mixed results. The full

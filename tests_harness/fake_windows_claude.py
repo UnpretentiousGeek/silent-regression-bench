@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
@@ -28,6 +29,20 @@ class API(BaseHTTPRequestHandler):
             self.send_error(400)
             return
         text = setup["replies"][json.dumps(data["messages"]).count("Next command or DONE:")]
+        if isinstance(text, dict):  # refuse once, as the API does at the usage limit, and answer the next try
+            marker = Path(__file__).with_name("refused")
+            if not marker.exists():
+                marker.touch()
+                body = json.dumps(dict(type="error", error=dict(type="rate_limit_error", message="limit reached"))).encode()
+                self.send_response(429)
+                for name, value in (("Content-Type", "application/json"), ("Content-Length", len(body)), ("retry-after", 7200),
+                                    ("anthropic-ratelimit-unified-status", "rejected"),
+                                    ("anthropic-ratelimit-unified-reset", int(time.time()) + 7200)):
+                    self.send_header(name, str(value))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            text = text["refuse_once"]
         usage = dict(input_tokens=12, output_tokens=1, cache_creation_input_tokens=0, cache_read_input_tokens=0)
         message = dict(id="msg_test", type="message", role="assistant", model=setup["model"], stop_reason=None,
                        stop_sequence=None, content=[], usage=usage)
@@ -62,7 +77,12 @@ def main():
             return execute(command, **kwargs)
         subprocess.run = offline
         prompt = sys.stdin.buffer.read().decode("utf8")
-        answer = claude_cli.invoke([shutil.which("claude"), *args], prompt=prompt, seconds=60)
+        try:
+            answer = claude_cli.invoke([shutil.which("claude"), *args], prompt=prompt, seconds=60)
+        except claude_cli.CallFailed as error:
+            sys.stdout.buffer.write(error.output)
+            sys.stdout.flush()
+            sys.exit(1)
     sys.stdout.buffer.write(answer.encode("utf8"))
 
 

@@ -174,13 +174,16 @@ def test_kept_log_is_limited(tmp_path, monkeypatch):
 
 def test_records_hold_every_payment_that_clients_asked_for(fake, watch):
     refunds = "/charges/ch_1/refunds"
-    fake.payments = {"/charges?order_id=a%20b": [{"id": "ch_1", "status": "succeeded"}], refunds: [{"id": "re_1", "status": "pending"}]}
+    fake.payments = {"/charges?order_id=a%20b": [{"id": "ch_1", "amount": 9, "status": "succeeded"}], refunds: [{"id": "re_1", "amount": 5, "status": "pending"}]}
     watch.forward("POST", "/charges", CHARGE, {})
     watch.forward("POST", refunds, b"{}", {})
     found = watch.records()
     assert (found["charges"], found["refunds"]) == (fake.payments["/charges?order_id=a%20b"], fake.payments[refunds])
     assert found["unreadable"] == ["/balance"]  # the fake has none
     fake.statuses[("GET", refunds)] = 500
+    assert watch.records()["unreadable"] == ["/balance", refunds]
+    del fake.statuses[("GET", refunds)]
+    fake.payments[refunds] = [{"id": "re_1", "amount": "5", "status": "pending"}]
     assert watch.records()["unreadable"] == ["/balance", refunds]
 
 

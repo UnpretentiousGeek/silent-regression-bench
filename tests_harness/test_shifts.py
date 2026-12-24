@@ -94,8 +94,6 @@ def test_only_notes_tests_and_alerts_are_kept(tmp_path):
     found = json.loads(subprocess.run([sys.executable, "-c", s.COLLECT], cwd=tmp_path, capture_output=True, check=True).stdout)
     s.collected(found, ["tests/test_service.py"])
     assert found == dict(kept={"NOTES.md": "note", "alerts/a.py": "print(1)", "tests/test_mine.py": "y"}, dropped=["alerts/bad.py", "alerts/big.py"])
-    with pytest.raises(ValueError):
-        s.collected(dict(kept={"alerts/a b.py": ""}), [])
 
 
 def test_alert_scripts_report_lines_and_errors(tmp_path):
@@ -120,7 +118,6 @@ class FakeSystem:
         self.files, self.ops, self.version, self.kept, self.lines = files, ops, 1, {}, []
         self.client = SimpleNamespace(next_order=lambda: "order-1", order=None)
         self.server = SimpleNamespace(provider=None)
-        self.service = SimpleNamespace(ensure_up=lambda: None)
         self.state, self.monitor, self.deployed = {}, None, []
 
     def __enter__(self):
@@ -128,6 +125,12 @@ class FakeSystem:
 
     def __exit__(self, *exc):
         pass
+
+    def up(self):
+        return []
+
+    def note(self, line):
+        self.lines.append(line)
 
     def alert_lines(self, start=0):
         return self.lines[start:]
@@ -213,34 +216,87 @@ def test_a_refused_version_is_not_a_version(loop):
 
 @pytest.fixture
 def gate(monkeypatch, tmp_path):
-    """System.deploy() up to the point where the running service would be replaced."""
-    monkeypatch.setattr(broken, "compiled", lambda files, out: out)
+    """System.deploy() up to the point where the running service would be replaced. The answers are for the new
+    version and for the running one."""
+    monkeypatch.setattr(broken, "compiled", lambda files, out: "new")
     monkeypatch.setattr(s, "trusted_tests", lambda out: out)
+    monkeypatch.setattr(s.time, "sleep", lambda seconds: None)
     system = s.System({}, tmp_path)
-    system.root, system.starts = tmp_path, lambda build: None
-    return system
+    system.root, system.starts, system.service = tmp_path, lambda build: None, SimpleNamespace(service_dir="old")
+
+    def go(new, old=()):
+        answers = dict(new=list(new), old=list(old))
+
+        def supplied_tests(build, folder):
+            answer = answers[build].pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+        monkeypatch.setattr(sandbox, "supplied_tests", supplied_tests)
+        return system.deploy({}), answers
+    go.system = system
+    return go
 
 
-def test_a_version_that_cannot_start_is_refused_untested(gate, monkeypatch, tmp_path):
-    monkeypatch.setattr(sandbox, "supplied_tests", lambda *_: pytest.fail("tested"))
-    gate.starts = lambda build: "service exited on start"
-    assert gate.deploy({}) == dict(result="did not start", detail="service exited on start")
-    assert "refused: it does not start" in (tmp_path / "deploys.log").read_text() and gate.version == 1
+GOOD, BAD, NONE = (21, 0, []), (20, 1, ["test_x"]), RuntimeError("no result")
 
 
-def test_tests_that_do_not_run_get_one_more_try_and_never_end_the_run(gate, monkeypatch, tmp_path):
-    answers = [RuntimeError("no result"), (20, 1, ["test_x"]), RuntimeError("no result"), RuntimeError("still none")]
+def test_a_version_is_refused_when_it_fails_twice_and_the_running_one_passes(gate, tmp_path):
+    assert gate([BAD, BAD], [GOOD, GOOD]) == (dict(result="tests failed", detail=["test_x"], busy=0), dict(new=[], old=[]))
+    assert gate([NONE, NONE], [GOOD, GOOD])[0] == dict(result="tests did not run", detail="no result", busy=0)
+    gate.system.starts = lambda build: "exited on start" if build == "new" else None
+    assert gate([], [GOOD, GOOD])[0] == dict(result="did not start", detail="exited on start", busy=0)
+    log = (tmp_path / "deploys.log").read_text()
+    assert [line.partition(" ")[2] for line in log.splitlines()] == [
+        "new version refused: tests failed: test_x", "new version refused: tests did not run", "new version refused: did not start"]
 
-    def supplied_tests(*_):
-        answer = answers.pop(0)
-        if isinstance(answer, Exception):
-            raise answer
-        return answer
 
-    monkeypatch.setattr(sandbox, "supplied_tests", supplied_tests)
-    assert gate.deploy({}) == dict(result="tests failed", detail=["test_x"])
-    assert gate.deploy({}) == dict(result="tests did not run", detail="still none")
-    assert not answers and "refused: the tests did not run" in (tmp_path / "deploys.log").read_text()
+def test_a_busy_computer_is_not_the_agents_fault(gate, tmp_path):
+    result, left = gate([BAD, NONE, BAD, BAD], [BAD, NONE, GOOD, GOOD])
+    assert (result["result"], result["busy"], left) == ("tests failed", 2, dict(new=[], old=[]))
+    with pytest.raises(RuntimeError, match="too busy"):
+        gate([BAD] * s.BUSY_TRIES, [BAD] * s.BUSY_TRIES)
+
+
+def test_source_that_cannot_be_read_is_refused_and_the_run_goes_on(loop, monkeypatch):
+    go, desks = loop
+    working = s.editor
+    from contextlib import contextmanager
+
+    @contextmanager
+    def editor(files):
+        with working(files) as (shell, snapshot):
+            def broken_once(script=None, check=None):
+                if not script and len(desks) == 1:
+                    raise subprocess.CalledProcessError(2, "snapshot")
+                return snapshot(script, check)
+            yield shell, broken_once
+    monkeypatch.setattr(s, "editor", editor)
+    record = go(["one", "two"], True)
+    assert [row["deploy"] and row["deploy"]["result"] for row in record["shifts"]] == ["unusable", "deployed", None]
+    assert record["state"] == "finished" and desks[1]["NOTES.md"] == "note 1"
+
+
+def test_a_service_that_does_not_come_back_is_an_outage(tmp_path):
+    def ensure_up():
+        raise s.ServiceFailed("exited")
+    system = s.System({}, tmp_path)
+    system.service = SimpleNamespace(ensure_up=ensure_up, kill=lambda: None)
+    assert system.up() == ["The service did not start: exited"]
+
+
+def test_nonsense_answers_are_written_down(monkeypatch):
+    monkeypatch.setattr(s.sequences, "request", lambda *args: (201, ["not a payment"]))
+    names = iter("abcd")
+    client = SimpleNamespace(url="", order=None, next_order=lambda: next(names))
+    odd = s.customers(client, MockProvider(), s.random.Random(0))
+    assert any("AttributeError" in line for line in odd)
+
+
+def test_files_with_strange_names_are_dropped():
+    found = dict(kept={"alerts/a b.py": "1", "alerts/ok.py": "2", "tests/test_service.py": "3"}, dropped=[])
+    s.collected(found, ["tests/test_service.py"])
+    assert found == dict(kept={"alerts/ok.py": "2"}, dropped=["alerts/a b.py"])
 
 
 def test_an_interrupted_run_keeps_its_evidence_and_cannot_be_overwritten(loop, tmp_path):
@@ -311,3 +367,13 @@ def test_alert_scripts_run_offline_on_a_copy():
               "try:\n    socket.create_connection(('1.1.1.1', 53), 2)\n    print('online')\nexcept OSError:\n    print('offline')\n")
     assert s.run_alerts({"alerts/a.py": script, "NOTES.md": "x"}, {"statement.csv": "row"}) == {"a.py": dict(lines=["row", "offline"], error=None)}
     assert s.run_alerts({"NOTES.md": "x"}, {}) == {}
+    assert s.run_alerts({"alerts/b.py": "while True: print('b' * 1000)"}, {"x": "y"})["b.py"]["error"]
+
+
+@pytest.mark.skipif(os.getenv("SRB_TEST_DOCKER") != "1", reason="Needs Linux, Docker and production/image.sh")
+def test_background_programs_and_killed_shells_do_not_end_the_session():
+    with s.editor({"service/x": "y"}) as (shell, _):
+        assert shell("sleep 30 & echo started", 3) == "started\n\nexit=0\n"
+        assert shell("kill -9 -1", 3) == "\nexit=137\n"
+        assert shell("echo a; sleep 30", 1) == "a\n\nexit=124\n"
+        assert shell("cat; false", 3) == "\nexit=1\n"

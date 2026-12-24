@@ -38,8 +38,10 @@ alert fires, and fixes the system without a person. It replaces the two single t
   raise none, and every alert on the correct service ends by itself.
 - **Shifts.** The [whole loop works](results/shifts.md) with four scripted agents: six shifts, waking the agent,
   deploying, keeping its notes, tests and alerts, and grading each version.
-- **Next.** Pilot with a real model: one run with learning and one without. It needs a command for live runs and
-  explicit approval. No model run is approved.
+- **Live command.** [Ready](production/README.md#with-a-real-model) and [tested from start to finish](results/shifts.md#the-command-for-real-runs) with a fake server instead of a
+  model. A run waits when the usage limit is reached.
+- **Next.** Pilot with a real model: one run with learning and one without. It needs explicit approval.
+  No model run is approved.
 
 An earlier local
 version used Kill Bill 0.24.22 and is not part of this plan.

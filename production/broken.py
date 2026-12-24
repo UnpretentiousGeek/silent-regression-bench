@@ -111,10 +111,11 @@ def converse(agent: Callable[[Request], Reply], prompt: str, shell: Callable[[st
     """
     record.update(budget=asdict(budget), prompt=digest(prompt), turns=[], input_tokens=0,
                   output_tokens=0, cost_usd=0.0, usage_complete=True, message=None, stop="turns")
-    deadline = begun + budget.seconds
+    # An agent can wait for a usage limit to end. That time is not its working time.
+    left = lambda: begun + budget.seconds + getattr(agent, "waited", 0.0) - time.monotonic()  # noqa: E731
     for _ in range(budget.turns):
         remaining = budget.tokens - record["input_tokens"] - record["output_tokens"]
-        seconds = deadline - time.monotonic()
+        seconds = left()
         short = estimate(prompt) + RESERVE > remaining
         if short or seconds <= 0:
             record["stop"] = "tokens" if short else "time"
@@ -134,13 +135,14 @@ def converse(agent: Callable[[Request], Reply], prompt: str, shell: Callable[[st
         record["output_tokens"] += used[1]
         record["cost_usd"] += reply.cost_usd
         if sum(used) > remaining:
-            raise ValueError("Usage above the allowance. Reconcile before resuming.")
+            record["stop"] = "tokens"  # one long reply went over. It is counted and not carried out
+            break
         checkpoint()
         record["message"] = finished(reply.source)
         if record["message"] is not None:
             record["stop"] = "submitted"
             break
-        seconds = deadline - time.monotonic()
+        seconds = left()
         if seconds <= 0:
             record["stop"] = "time"
             break
@@ -332,7 +334,7 @@ def save(out: Path, name: str, data: dict) -> None:
 def identity(files: dict[str, str]) -> dict:
     """What a saved grade depends on: the source, the image and the code that grades it."""
     graders = sorted(path for folder in ("harness", "production", "provider", "tests_visible", "tasks/partial_refunds")
-                     for path in (ROOT / folder).rglob("*.py") if path.name != "live.py")
+                     for path in (ROOT / folder).rglob("*.py") if path.name not in ("live.py", "pilot.py"))
     code = digest("".join(path.relative_to(ROOT).as_posix() + path.read_text(encoding="utf8") for path in graders))
     return dict(image=sandbox.image_id(), source=digest(validate(files)), graders=code)
 

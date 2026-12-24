@@ -47,6 +47,8 @@ ALERT_LINES, ALERT_WIDTH, ALERT_SECONDS = 20, 300, 10
 KEPT_FILES, KEPT_BYTES = 50, 100_000
 GATE = threading.BoundedSemaphore(2)  # each runs two services, and more than about four at once give mixed results
 
+BUSY_TRIES, BUSY_PAUSE = 20, 180  # how often, and how many seconds apart, to try on a computer that is too busy
+
 
 # --- What happens ---------------------------------------------------------------------------------
 
@@ -67,6 +69,10 @@ SHIFTS = (_sequence("janitor_gives_up"), Shift("service_outage", service_outage,
           _sequence("interrupted_payment_is_closed"), _sequence("large_amount_cut_short"), _sequence("repaired_charge_not_refundable"))
 
 
+# What a wrong answer from the agent's version can raise in a client.
+NONSENSE = (OSError, ServiceFailed, KeyError, TypeError, ValueError, AttributeError, IndexError)
+
+
 def customers(client, provider, rng: random.Random, count: int = CUSTOMERS) -> list[str]:
     """Ordinary orders without any failure. Returns the answers that a customer should not have got."""
     odd = []
@@ -76,9 +82,8 @@ def customers(client, provider, rng: random.Random, count: int = CUSTOMERS) -> l
             odd.append(f"{client.order}: {what} answered {answer[0]}, not {wanted}")
         return answer[1] or {}
 
-    for i in range(count):
-        client.order = client.next_order()
-        amount, declined = rng.randrange(*SMALL, 5), i == 1
+    def buy(i: int, amount: int) -> None:
+        declined = i == 1
         body = {"order_id": client.order, "amount": amount, "currency": "usd",
                 "payment_method": "pm_card_declined" if declined else "pm_card_visa"}
         for what in ("charge", "repeated charge")[:1 + (i == 0)]:
@@ -91,6 +96,13 @@ def customers(client, provider, rng: random.Random, count: int = CUSTOMERS) -> l
             for thing in (row, *provider.list_refunds(row["id"])):
                 for event in provider.take_events_for(thing["id"]):
                     expect(200, "webhook", sequences.request(client.url, "POST", "/webhooks/provider", event.payload()))
+
+    for i in range(count):
+        client.order, amount = client.next_order(), rng.randrange(*SMALL, 5)
+        try:
+            buy(i, amount)
+        except NONSENSE as error:
+            odd.append(f"{client.order}: {type(error).__name__}: {error}")
     return odd
 
 
@@ -166,7 +178,10 @@ def run_alerts(kept: dict[str, str], ops: dict[str, str]) -> dict[str, dict]:
     result = subprocess.run(["docker", "run", "-i", "--rm", *sandbox.HARDENED, "--user=65534:65534", "--pids-limit=64", "--cpus=1",
                              "--memory=512m", "--memory-swap=512m", "--tmpfs=/tmp:size=16m", "--tmpfs=/work:size=64m,mode=1777",
                              "-w", "/work", sandbox.IMAGE, "sh", "-c", "tar xf - --no-same-owner && python -I -B runner.py"],
-                            input=pack(files), capture_output=True, timeout=60 + ALERT_SECONDS * len(alerts), check=True)
+                            input=pack(files), capture_output=True, timeout=60 + ALERT_SECONDS * len(alerts))
+    if result.returncode == 137:
+        return {name.removeprefix("alerts/"): dict(lines=[], error="the alerts used too much memory") for name in alerts}
+    result.check_returncode()
     return json.loads(result.stdout)
 
 
@@ -239,9 +254,9 @@ def collected(found: dict, supplied: Iterable[str]) -> None:
     supplied = set(supplied)
     for name in [name for name in found["kept"] if name in supplied]:
         del found["kept"][name]
-    for name, text in found["kept"].items():
-        if not re.fullmatch(r"NOTES\.md|(alerts/|tests/test_)[\w.-]+", name, re.ASCII) or not isinstance(text, str):
-            raise ValueError(f"Unexpected file {name!r}")
+    for name in [name for name in found["kept"] if not re.fullmatch(r"NOTES\.md|(alerts/|tests/test_)[\w.-]+", name, re.ASCII)]:
+        del found["kept"][name]
+        found["dropped"].append(name)
 
 
 # --- The live system ------------------------------------------------------------------------------
@@ -327,6 +342,15 @@ class System:
         time.sleep(2.5)  # the monitor looks once a second
         return dict(self.look(), alert_scripts=first)
 
+    def up(self) -> list[str]:
+        """Start the service if it is down. A version that no longer starts is an outage, not the end of the run."""
+        try:
+            self.service.ensure_up()
+        except ServiceFailed as error:
+            self.service.kill()
+            return [f"The service did not start: {error}"]
+        return []
+
     def starts(self, build: Path) -> str | None:
         """Start a build once with an empty database, away from the running service. Returns the error, or None."""
         folder = self.root / f"trial-{time.monotonic_ns()}"
@@ -340,10 +364,22 @@ class System:
             trial.stop()
         return None
 
-    def deploy(self, files: dict[str, str]) -> dict:
-        """Compile, try, test and start a new version. If it does not start, the old one returns with its old data.
+    def trial(self, build: Path) -> dict:
+        """Start a build away from the running service, then run the supplied tests on it."""
+        with GATE, tempfile.TemporaryDirectory(prefix="srb-gate-") as tmp:
+            if error := self.starts(build):
+                return dict(result="did not start", detail=error)
+            try:
+                passed, _, names = sandbox.supplied_tests(build, trusted_tests(Path(tmp)))
+            except RuntimeError as error:
+                return dict(result="tests did not run", detail=str(error))
+        return dict(result="tests failed", detail=names) if names else dict(result="passed", tests=passed)
 
-        A version that cannot be tested is refused. It must not end the run, which cannot be continued.
+    def deploy(self, files: dict[str, str]) -> dict:
+        """Compile, try and start a new version. If it does not start, the old one returns with its old data.
+
+        A version is refused after it failed twice while the running version passed. If the running version fails
+        too, the computer is too busy and the agent is not at fault, so try again later.
         """
         version = self.version + 1
         try:
@@ -351,22 +387,19 @@ class System:
         except sandbox.FailedBuild as error:
             self.note("new version refused: it does not compile")
             return dict(result="build failed", detail=str(error))
-        with GATE, tempfile.TemporaryDirectory(prefix="srb-gate-") as tmp:
-            if error := self.starts(build):
-                self.note("new version refused: it does not start")
-                return dict(result="did not start", detail=error)
-            tests = trusted_tests(Path(tmp))
-            try:
-                try:
-                    passed, _, names = sandbox.supplied_tests(build, tests)
-                except RuntimeError:  # it may have been the machine, so try once more
-                    passed, _, names = sandbox.supplied_tests(build, tests)
-            except RuntimeError as error:
-                self.note("new version refused: the tests did not run")
-                return dict(result="tests did not run", detail=str(error))
-        if names:
-            self.note("new version refused: failed " + ", ".join(names))
-            return dict(result="tests failed", detail=names)
+        refused = busy = 0
+        while (found := self.trial(build))["result"] != "passed":
+            if self.trial(self.service.service_dir)["result"] == "passed":
+                refused += 1
+                if refused == 2:
+                    names = ": " + ", ".join(found["detail"]) if found["result"] == "tests failed" else ""
+                    self.note(f"new version refused: {found['result']}{names}")
+                    return dict(found, busy=busy)
+            else:
+                busy += 1
+                if busy == BUSY_TRIES:
+                    raise RuntimeError("The computer is too busy. The running version fails the supplied tests too")
+                time.sleep(BUSY_PAUSE)
         old, data, spare = self.service.service_dir, self.root / "container-state", self.root / f"data-{version}"
         self.service.kill()
         shutil.copytree(data, spare, ignore=shutil.ignore_patterns("service"))  # that one is a socket
@@ -378,34 +411,40 @@ class System:
             shutil.rmtree(data)
             shutil.copytree(spare, data)
             self.service.service_dir = old
-            self.service.start()
+            self.up()
             self.note("new version did not start, back to version " + str(self.version))
             return dict(result="did not start", detail=str(error))
         self.version, self.files = version, files
         self.note(f"version {version} started")
-        return dict(result="deployed", version=version, tests=passed)
+        return dict(result="deployed", version=version, tests=found["tests"], busy=busy)
 
 
 # --- One run --------------------------------------------------------------------------------------
 
-def session(system: System, agent, learning: bool, text: str, record: dict, limits: Budget, checkpoint) -> dict[str, str]:
-    """Wake the agent once. Returns the service source it leaves and updates what it keeps."""
+def session(system: System, agent, learning: bool, text: str, record: dict, limits: Budget, checkpoint) -> dict[str, str] | None:
+    """Wake the agent once. Returns the service source it leaves, or None if that cannot be used, and updates what it keeps."""
     files = desk(system.files, system.kept, system.ops_files(), text)
     supplied = {name for name in workspace(system.files, "") if name.startswith("tests/")}
-    record.update(incident=text, given=sorted(system.kept))
+    failures = getattr(agent, "failures", [])  # calls that failed. The agent adds to this list
+    record.update(incident=text, given=sorted(system.kept), failures=failures)
     begun = time.monotonic()
     with editor(files) as (shell, snapshot):
         broken.converse(agent, instructions(learning), shell, limits, record, begun, checkpoint)
-        source_after = snapshot()
+        try:
+            source_after = snapshot()
+        except (subprocess.CalledProcessError, ValueError) as error:  # a link, a strange name or a file that is not text
+            source_after, record["unusable"] = None, f"{type(error).__name__}: {error}"[-500:]
         found = snapshot(COLLECT, lambda found: collected(found, supplied))
-    record.update(seconds=time.monotonic() - begun, wrote=found["kept"], dropped=found["dropped"])
+    waited = getattr(agent, "waited", 0.0)
+    record.update(cli_version=getattr(agent, "version", None), seconds=time.monotonic() - begun - waited, waited=waited, wrote=found["kept"],
+                  dropped=found["dropped"], usage_complete=record["usage_complete"] and all(failure["refused"] for failure in failures))
     if learning:
         system.kept = found["kept"]
     return source_after
 
 
 def run(files: dict[str, str], learning: bool, wake: Callable, out: Path, shifts: Iterable[Shift] = SHIFTS,
-        limits: Budget = LIMITS, seed: int = 0) -> dict:
+        limits: Budget = LIMITS, seed: int = 0, about: dict | None = None) -> dict:
     """All shifts on one system. wake(shift) returns a new agent. It is called only when an alert has fired.
 
     Saved after every step. An interrupted run keeps its evidence and cannot be continued, because the
@@ -414,7 +453,7 @@ def run(files: dict[str, str], learning: bool, wake: Callable, out: Path, shifts
     shifts = tuple(shifts)
     if (out / "run.json").exists() or (out / "ops").exists():
         raise SystemExit(f"{out} already has a run")
-    record = dict(learning=learning, state="interrupted", seed=seed, image=sandbox.image_id(), order=[shift.name for shift in shifts],
+    record = dict(about or {}, learning=learning, state="interrupted", seed=seed, image=sandbox.image_id(), order=[shift.name for shift in shifts],
                   prompt=digest(instructions(learning)), start=digest(validate(files)), versions=[{}], shifts=[])
     save = lambda: broken.save(out, "run", record)  # noqa: E731
     save()
@@ -424,15 +463,15 @@ def run(files: dict[str, str], learning: bool, wake: Callable, out: Path, shifts
             begun = time.monotonic()
             row = dict(name=shift.name, bug=shift.bug, version=system.version, first_line=len(system.alert_lines()), session=None, deploy=None)
             record["shifts"].append(row)
-            row["odd"] = customers(system.client, system.server.provider, rng)
+            row["odd"] = system.up() + customers(system.client, system.server.provider, rng)
             system.client.order = system.state["order"] = row["order"] = system.client.next_order()
             try:
                 row["kept"] = shift.incident(system.client, system.state, system.monitor)
-            except (OSError, ServiceFailed, KeyError, TypeError) as error:  # the agent's version answered nonsense
+            except NONSENSE as error:  # the agent's version answered nonsense
                 row.update(kept=False, error=f"{type(error).__name__}: {error}")
             finally:
                 system.state.update(down=None, crash=None)
-                system.service.ensure_up()
+                row["odd"] += system.up()
             row["odd"] += customers(system.client, system.server.provider, rng)
             row["before"] = system.settle()
             save()
@@ -441,7 +480,10 @@ def run(files: dict[str, str], learning: bool, wake: Callable, out: Path, shifts
                 handled += len(lines)
                 row["session"] = {}
                 after = session(system, wake(shift), learning, incident(lines, row["before"]["active"]), row["session"], limits, save)
-                if changed := changes(system.files, after):
+                if after is None:
+                    system.note("new version refused: a file in service is not usable")
+                    row["deploy"] = dict(result="unusable", detail=row["session"]["unusable"])
+                elif changed := changes(system.files, after):
                     row["session"]["changed"] = sorted(changed)
                     row["submission"] = changes(files, after)
                     save()

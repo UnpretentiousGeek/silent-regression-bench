@@ -89,13 +89,20 @@ def test_round_keeps_the_closing_message_and_usage(monkeypatch):
     assert prompts[0].tasks == () and prompts[0].source == ""
 
 
-@pytest.mark.parametrize("reply", [Reply("ls"), Reply("ls", -1, 1, 0.0), Reply("ls", 1, 1, float("nan")), Reply("ls", 90_000, 20_000, 0.0)])
+@pytest.mark.parametrize("reply", [Reply("ls"), Reply("ls", -1, 1, 0.0), Reply("ls", 1, 1, float("nan"))])
 def test_round_stops_on_unusable_usage(monkeypatch, reply):
     files = broken.starting(None)
     commands = fake_editor(monkeypatch, files)
     with pytest.raises(ValueError):
         broken.work(lambda _: reply, files, "text", (), broken.Budget(100_000, 60, 5), {})
     assert commands == []
+
+
+def test_a_reply_above_the_allowance_is_counted_but_not_carried_out(monkeypatch):
+    files, record = broken.starting(None), {}
+    commands = fake_editor(monkeypatch, files)
+    broken.work(lambda _: Reply("ls", 90_000, 20_000, 0.0), files, "text", (), broken.Budget(100_000, 60, 5), record)
+    assert commands == [] and (record["stop"], record["input_tokens"], record["output_tokens"], len(record["turns"])) == ("tokens", 90_000, 20_000, 1)
 
 
 def test_round_stops_at_the_turn_and_token_limits(monkeypatch):

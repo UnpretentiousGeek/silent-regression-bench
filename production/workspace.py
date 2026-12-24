@@ -192,9 +192,14 @@ def editor(files: dict[str, str]):
         def shell(command: str, seconds: float) -> str:
             # Shorten in the container, so a long log never crosses the Docker boundary.
             limit = max(1, min(COMMAND_SECONDS, seconds))
-            wrapper = '{ timeout -k 1 "$1" sh -c "$2" 2>&1; printf "\\nexit=%s\\n" "$?"; } | tail -c ' + str(OUTPUT)
+            # The output goes to a file, because a program left in the background would keep a pipe open.
+            wrapper = ('out=$(mktemp); timeout -k 1 "$1" sh -c "$2" > "$out" 2>&1; printf "\\nexit=%s\\n" "$?" >> "$out"; '
+                       f'tail -c {OUTPUT} "$out"; rm -f "$out"')
             result = subprocess.run([*inside, "sh", "-c", wrapper, "tool", str(limit), command],
-                                    capture_output=True, timeout=limit + 15, check=True)
+                                    stdin=subprocess.DEVNULL, capture_output=True, timeout=limit + 15)
+            if result.returncode == 137:  # the command killed every process, this shell included
+                return "\nexit=137\n"
+            result.check_returncode()
             return result.stdout.decode(errors="replace")
 
         def snapshot(script: str = SNAPSHOT, check=validate) -> dict[str, str]:

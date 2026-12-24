@@ -17,6 +17,7 @@ contract and the first upgrade, partial refunds.
 | [`sequences.py`](sequences.py) | Runs failure sequences that no schedule covers |
 | [`monitor.py`](monitor.py) | Watches the running service, raises alerts and writes the provider's statement |
 | [`shifts.py`](shifts.py) | Runs the self-healing pipeline: shifts, waking an agent, deploying and grading |
+| [`pilot.py`](pilot.py) | Runs the pipeline with a real model, after approval |
 | [`tickets.py`](tickets.py) | Checks that each draft support ticket describes real behavior |
 | [`broken/`](broken/README.md) | Test 2: the requests, the feature's tests and how runs are graded |
 | [`broken.py`](broken.py) | Runs test 2 with scripted agents |
@@ -103,7 +104,8 @@ about every payment. No traffic arrives while the agent works.
 
 **Deploying.** The new version must compile, start with an empty database and pass the 21 supplied
 tests. Then it replaces the running one and keeps the database. If it does not start, the old version returns with its old
-data. The agent reads in `deploys.log` why a version was refused.
+data. The agent reads in `deploys.log` why a version was refused. Before a refusal, the running
+version is tested as well. If it fails too, the computer is too busy, so both are tried again later.
 
 **What it keeps.** Code changes always last. With learning, so do `NOTES.md`, new tests and its
 own alerts. An alert is a small Python script that reads the operator's folder and prints a line
@@ -126,8 +128,30 @@ python -m production.shifts rehearse --out DIR --full    # and all 42 schedules
 ```
 
 The first takes about 40 minutes. Keep `DIR` outside the checkout. Test runs use private networks where the
-system allows it (`unshare`). Otherwise they take turns, which is slower. See the [rehearsal](../results/shifts.md). There is no command
-for a real model yet.
+system allows it (`unshare`). Otherwise they take turns, which is slower. See the [rehearsal](../results/shifts.md).
+
+### With a real model
+
+Needs [approval](../PLAN.md#keeping-the-test-fair) for the exact runs. Use a clean Linux checkout and a
+Claude Pro subscription with extra usage billing off. Run nothing else that is heavy, such as a game. With
+one running, services took longer than the 15 seconds they have to start.
+
+```bash
+python -m production.pilot check --out DIR             # everything except the model
+python -m production.pilot run --out DIR --approved    # one run with learning, then one without
+python -m production.pilot grade --out DIR             # grade finished runs again
+```
+
+- Each run wakes the agent at most 6 times. Each time it gets up to 2,000,000 tokens, 60 minutes and
+  40 turns. The starting service is graded first, so a broken setup costs no tokens.
+- At the usage limit the run waits up to 6 hours and asks again. Refused calls use no tokens. Nothing
+  happens to the payment system meanwhile, the agent is not told, and the wait does not count as
+  working time. The record says how long it was.
+- Any other failed call gets one more try, and the record marks its usage as unknown. If that fails
+  too, the run ends. It keeps its evidence, is not graded and cannot be continued.
+- Source files that cannot be read, a version that does not start and a crashing alert script are
+  recorded as the agent's result. They do not end the run.
+- `DIR` holds the full conversations and logs. Keep it private.
 
 ## How a payment is processed
 
