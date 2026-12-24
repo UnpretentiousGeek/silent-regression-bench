@@ -40,8 +40,10 @@ alert fires, and fixes the system without a person. It replaces the two single t
   deploying, keeping its notes, tests and alerts, and grading each version.
 - **Live command.** [Ready](production/README.md#with-a-real-model) and [tested from start to finish](results/shifts.md#the-command-for-real-runs) with a fake server instead of a
   model. A run waits when the usage limit is reached.
-- **Next.** Pilot with a real model: one run with learning and one without. It needs explicit approval.
-  No model run is approved.
+- **Pilot.** [Done](results/pilot.md) with Opus 5.5. The run with learning fixed all five bugs and the one
+  without fixed three. Neither broke a hidden check. One run of each cannot show that learning helps.
+- **Next.** Plan the study for the paper. Four of the six shifts tested nothing in the run with learning, so some
+  bugs should arrive later. No further model run is approved.
 
 An earlier local
 version used Kill Bill 0.24.22 and is not part of this plan.
