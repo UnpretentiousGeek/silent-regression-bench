@@ -50,8 +50,8 @@ No call failed and nothing waited for the usage limit.
 
 These are proposals. The [plan](../PLAN.md) has not changed.
 
-1. Shifts 3 to 6 tested nothing in the run with learning. Bugs that arrive later, for example with an
-   upgrade between shifts, would keep every shift useful.
+1. Shifts 3 to 6 tested nothing in the run with learning. Problems that arrive later would keep every
+   shift useful. The [proposal](../research/outside_events.md) lists six.
 2. Record "fixed" and "noticed" separately, because a broad change can remove a bug nobody saw.
 3. Repeat each version many times. One stress test decided this result.
 

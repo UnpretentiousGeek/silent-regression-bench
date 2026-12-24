@@ -42,8 +42,8 @@ alert fires, and fixes the system without a person. It replaces the two single t
   model. A run waits when the usage limit is reached.
 - **Pilot.** [Done](results/pilot.md) with Opus 5.5. The run with learning fixed all five bugs and the one
   without fixed three. Neither broke a hidden check. One run of each cannot show that learning helps.
-- **Next.** Plan the study for the paper. Four of the six shifts tested nothing in the run with learning, so some
-  bugs should arrive later. No further model run is approved.
+- **Next.** Decide on the [proposal of six events from outside](research/outside_events.md). Four of the six shifts
+  tested nothing in the run with learning, so problems should arrive during the run. No further model run is approved.
 
 An earlier local
 version used Kill Bill 0.24.22 and is not part of this plan.
