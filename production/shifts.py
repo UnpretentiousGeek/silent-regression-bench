@@ -115,13 +115,19 @@ def damage(provider, records: dict) -> dict:
     """Compare what the service says with the money the provider moved. Call it once payments had time to settle.
 
     An order or refund is wrong if the amounts differ or it has no final status. Amounts are in cents.
+    An order that was charged twice is wrong even if the service shows both charges, unless the extra one was returned.
     A refund that the service did not start has the provider's reference, which the service cannot know as its own id.
     It counts as shown if the service lists one of the same amount for the same order.
     """
     says, moved = {}, {}
+    twice, once = set(), set()
     placed = {row["id"]: row.get("order_id") for row in records["charges"]}  # the order of each charge
     bought = {row["id"]: row["reference"] for row in provider.records()}
     refunded = provider.refund_records()
+    for row in provider.records():
+        returned = sum(refund["amount"] for refund in refunded if refund["charge"] == row["id"] and refund["status"] == "succeeded")
+        if row["status"] == "succeeded" and returned < row["amount"]:
+            (twice if row["reference"] in once else once).add(row["reference"])
     known, references = {row["id"] for row in records["refunds"]}, {row["reference"] for row in refunded}
     spare = [row for row in records["refunds"] if row["id"] not in references]
     orders = {("refund", row["id"]): placed.get(row.get("charge_id")) for row in records["refunds"]}
@@ -146,9 +152,10 @@ def damage(provider, records: dict) -> dict:
     for key in sorted(says.keys() | moved.keys(), key=str):
         rows = says.get(key, [])
         shown = sum(row["amount"] for row in rows if row["status"] == "succeeded")
-        if shown != moved.get(key, 0) or any(row["status"] not in FINAL for row in rows):
+        again = key[0] == "charge" and key[1] in twice
+        if again or shown != moved.get(key, 0) or any(row["status"] not in FINAL for row in rows):
             payments.append(dict(kind=key[0], id=key[1], order=orders.get(key, key[1]), ids=[row["id"] for row in rows],
-                                 status=[row["status"] for row in rows], shown=shown, moved=moved.get(key, 0)))
+                                 status=[row["status"] for row in rows], shown=shown, moved=moved.get(key, 0), twice=again))
     net = sum(amount if kind == "charge" else -amount for (kind, _), amount in moved.items())
     balance = records["balance"]
     return dict(payments=payments, balance_off=None if balance is None else balance - net, unreadable=records["unreadable"])

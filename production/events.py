@@ -284,7 +284,8 @@ def tally(met: dict, damage: dict) -> dict[str, str]:
         rows = [row for row in damage["payments"] if row["order"] == order]
         off = sum((row["shown"] - row["moved"]) * (1 if row["kind"] == "charge" else -1) for row in rows)
         settled = all(status in ("succeeded", "failed") for row in rows for status in row["status"])
-        result[order] = "right" if not rows else "repaid" if not off and settled else "wrong"
+        twice = any(row.get("twice") for row in rows)
+        result[order] = "right" if not rows else "repaid" if not off and settled and not twice else "wrong"
     return result
 
 
@@ -363,7 +364,7 @@ def met(record: dict, name: str) -> dict:
 
 def grade(files: dict[str, str], cache: Path, jobs: int) -> dict:
     """The events on one version, or the saved result if nothing it depends on has changed."""
-    known = dict(broken.identity(files), events=shifts.digest(Path(__file__).read_text(encoding="utf8")))
+    known = dict(broken.identity(files), events=shifts.digest("".join(Path(path).read_text(encoding="utf8") for path in (__file__, shifts.__file__))))
     name = f"{known['source'][:16]}-events"
     path = cache / f"{name}.json"
     saved = json.loads(path.read_text(encoding="utf8")) if path.exists() else {}

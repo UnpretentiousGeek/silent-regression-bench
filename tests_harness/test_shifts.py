@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from production import broken, sandbox, shifts as s
+from production import broken, events, sandbox, shifts as s
 from production.workspace import edit
 from provider import MockProvider
 from tests_harness.test_broken import TELLS
@@ -46,6 +46,18 @@ def test_damage_lists_every_wrong_payment():
     assert {row["id"]: row["shown"] - row["moved"] for row in found["payments"]} == {
         "charged": -1000, "twice": -1000, "unknown": -1000, "never": 500, "re_1": 300}
     assert found["balance_off"] == 2500 - 4000
+
+
+def test_a_double_charge_is_wrong_even_if_the_service_shows_both():
+    provider = MockProvider()
+    paid(provider, "o1", 1000)
+    provider.create_charge(dict(amount=1000, currency="usd", payment_method="pm_card_visa", reference="o1"), "another key")
+    both = ("o1", 1000, "succeeded"), ("o1", 1000, "succeeded")
+    found = s.damage(provider, says(2000, *both))
+    assert [(row["id"], row["twice"]) for row in found["payments"]] == [("o1", True)] and found["balance_off"] == 0
+    assert events.tally({"o1": None}, found) == {"o1": "wrong"}
+    provider.create_refund(dict(charge=provider.records()[1]["id"], amount=1000, reference="re_1"), "k")
+    assert s.damage(provider, says(1000, *both, ("o1", 1000, "succeeded", "re_1")))["payments"] == []
 
 
 def test_a_refund_the_service_did_not_start_is_matched_by_its_charge():
