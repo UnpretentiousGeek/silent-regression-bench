@@ -18,7 +18,7 @@ paired checks retained their previous passes. Review task difficulty and
 production realism before expanding the [study](research/detailed_plan.md#execution-order).
 The subscription exploration stays separate from metered API comparisons.
 
-## Self-healing pipeline · 23 December 2026
+## Self-healing pipeline · 24 December 2026
 
 The [plan](PLAN.md) changed. An agent now looks after a live payment system, wakes when an
 alert fires, and fixes the system without a person. It replaces the two single tests.
@@ -42,8 +42,10 @@ alert fires, and fixes the system without a person. It replaces the two single t
   model. A run waits when the usage limit is reached.
 - **Pilot.** [Done](results/pilot.md) with Opus 5.5. The run with learning fixed all five bugs and the one
   without fixed three. Neither broke a hidden check. One run of each cannot show that learning helps.
-- **Next.** Decide on the [proposal of six events from outside](research/outside_events.md). Four of the six shifts
-  tested nothing in the run with learning, so problems should arrive during the run. No further model run is approved.
+- **Events.** [Six events from outside](results/events.md) now replace the planted bugs. The starting service gets every
+  one wrong, and an [improved service](production/all_events.patch) handles all six and passes every earlier check. Whole
+  runs work with four scripted agents.
+- **Next.** A second pilot with the events, one run with learning and one without. No further model run is approved.
 
 An earlier local
 version used Kill Bill 0.24.22 and is not part of this plan.

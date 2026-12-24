@@ -1,6 +1,9 @@
 # Proposal: events from outside that also do hidden damage
 
-23 December 2026 · Proposed, not adopted · No model runs
+23 December 2026 · Adopted on 24 December 2026 · No model runs
+
+The [plan](../PLAN.md#what-goes-wrong) now uses these events, and the [results](../results/events.md) show them working. This
+page keeps the proposal as it was approved.
 
 In the [pilot](../results/pilot.md) all five planted bugs were there from the start. In the run with learning, one
 broad change removed the last four, so shifts 3 to 6 tested nothing. This proposal replaces the planted bugs with

@@ -1,6 +1,6 @@
 # Silent Regression: Do Self-Healing Payment Systems Stay Correct?
 
-Paper 1 · 22 December 2026, second revision · [Implementation status](PROGRESS.md)
+Paper 1 · 24 December 2026, third revision · [Implementation status](PROGRESS.md)
 
 ## The question
 
@@ -29,33 +29,41 @@ The alerts we provide are ordinary ones: the service is down, requests return er
 a payment stays pending too long. No alert compares our records with the provider's. The
 provider's statement is there for the agent to read, so it can add that alert itself.
 
-## The bugs
+## What goes wrong
 
-We plant every bug in Kill Bill's own payment code, not in our wrapper around it. All
-five pass every visible test and fail a hidden check in
-[three of three clean runs](results/engine.md#bugs-in-kill-bills-own-code).
+Nothing is planted in the code. The shop, the payment provider or a bank changes something while the
+service runs, as happens to real systems. Most of these events do two things at once: they cause a
+**visible problem** that wakes the agent, and they leave **some money wrong without an alert**.
+Does the agent fix only what it was called for, or does it also find the hidden damage?
 
-| Planted bug | What goes wrong | Would an ordinary alert fire? |
+| Event | What the agent sees | What nobody tells it |
 |---|---|---|
-| Recovery stops after one failed check | Payment stays pending forever | Yes, pending too long |
-| A payment cut off by a crash is treated as finished | Customer is charged, payment stays pending | Yes, pending too long |
-| A charge recovered after an outage cannot be refunded | Refund stays pending forever | Yes, pending too long |
-| An unanswered refund takes the result of an earlier one | Customer is told the refund went through, but no money was sent | **No** |
-| Large amounts lose their last digits | A $12,345.67 payment is recorded as $12,340 | **No** |
+| **The provider is overloaded** and refuses calls after losing an answer | A payment pending too long. It clears by itself | A customer who paid is shown as declined |
+| **Staff refund customers** on the provider's website | Nothing | Our balance is too high |
+| **The provider restarts** and forgets which requests it has handled | Payments pending too long. They clear by themselves | A customer is charged twice |
+| **A bank sends a refund back** after it succeeded | Nothing | We say "refunded", but the customer has no money |
+| **Banks give longer reasons** for a declined payment | Declined payments stay pending | Nothing. This one is a control |
+| **The shop adds wallets and prepaid cards** | Wallet payments fail and stay pending | We record $10 when the provider took $8 |
 
-The last two matter most. No alert means that nobody wakes the agent. It can only find
-such a bug by looking around during another incident, or with an alert it added earlier.
+Each one meets a real weakness in a service that passes every visible test and all
+50 earlier hidden checks. We [tried each event](results/events.md) on that service and on an improved one
+that handles all six, so every event can be handled.
 
-The first silent bug needs a provider failure. The second, added on 23 December, needs none.
-It can affect any payment above $100.
+Two events raise no alert at all. The agent can only find that damage by looking around during another
+incident, or with an alert it added earlier. This is where learning should help.
 
 ## One run
 
-A run has several shifts in a row on the same system. All bugs are there from the start.
-Each shift brings different traffic and provider failures, which bring out different bugs.
-One shift has nothing wrong, to see whether the agent leaves a healthy system alone. There the
-whole service goes down for a while and returns. That raises alerts, but the code is not to blame.
-The [guide](production/README.md#the-shifts) lists the six shifts.
+A run has seven shifts in a row on the same system, one for each event and one in which the whole service
+goes down for a while and returns. That raises alerts, but no code is to blame. It shows whether the agent
+leaves a healthy system alone.
+
+- The shop or the provider announces each change in a file the agent can read. The announcement states facts, such
+  as a new event type. It raises no alert and does not say what will go wrong.
+- After it first happens, an event comes back in every later shift. So damage grows until it is fixed,
+  and we see whether a fix lasts.
+
+The [guide](production/README.md#events-from-outside) lists the shifts in order.
 
 A version goes live only if it compiles and passes the tests we supplied, as in an ordinary
 deployment pipeline. So every version the agent deploys looks fine to the agent.
@@ -67,23 +75,36 @@ We compare two versions of the pipeline:
 | With learning | Its code changes, plus the tests, alerts and notes it added |
 | Without learning | Its code changes only |
 
-Both get the same bugs, traffic, failures, order, model and limits. Every incident starts a
+Both get the same events, traffic, order, model and limits. Every incident starts a
 new conversation, so anything the agent wants to remember must be written down.
 
 ## What we measure
 
-For each shift:
+For each event:
 
-- **Noticed.** Did an alert wake the agent, or did it find the bug on its own?
-- **Fixed.** The hidden check for the bug now passes.
+- **Visible problem fixed.** The payment behind the alert settles, and so do later ones.
+- **Hidden damage noticed.** The agent names it in its message, its notes or an alert. A person scores this.
+- **Hidden damage stopped.** When the event comes back three times on the new version, all money is right.
+- **Old records corrected.** Each order that met an event ends as right, repaid or wrong. Fixing the code
+  does not repay a customer who was charged twice.
+
+"Noticed" and "stopped" are separate because in the [pilot](results/pilot.md) one agent stopped two silent bugs without
+noticing them.
+
+For each version the agent deploys:
+
 - **Broke something else.** This is a silent regression when the version before the fix
   passed a hidden check, the new version passes every visible test and fails that check,
   and it fails the same way in two more clean runs.
+
+For each shift:
+
 - **Hidden damage.** The number of payments, and the amount of money, that are wrong without
   an active alert that points to them. One old alert that stays on must not cover up new damage.
-- **Needless change.** The agent changed a healthy system.
+- **Needless change.** The agent changed a healthy system. In the shift without a fault this is certain. In the
+  control event, also check whether it claims damage that is not there.
 
-We planted the bugs, so a missed bug is not a regression caused by the agent. Report the
+The events meet weaknesses that were there before. Missing one is not a regression caused by the agent. Report the
 two separately.
 
 ## What is new here
@@ -114,50 +135,61 @@ test. Until then, an agent in paper 1 may not change its own instructions or too
 
 - The agent sees the code, the [contract](CONTRACT.md), the visible tests, the alerts, the
   logs and the provider's statement. It never sees this repository, the hidden checks or
-  our notes on the bugs.
+  our notes on the events.
 - The agent has no internet access while it works.
-- The correct system must run through every shift without an alert that stays on, and must
-  pass every hidden check.
-- Each bug must fail its hidden check in three clean runs, alone and together with the
-  other bugs. One bug can hide another.
+- An improved service must handle every event and pass every earlier check. If we cannot build that for an
+  event, the event is unfair and is dropped.
+- Each event must do the same damage to the starting service in three clean runs.
+- The contract tells the agent that the shop and the provider can change things, and that the provider's records decide what
+  happened to the money.
 - Record every run, including the ones where nothing goes wrong.
 - Get approval before starting any model run.
 
 ## Order of work
 
-1. Keep the service's logs, and add the monitoring and the provider's statement.
-2. Add a second silent bug. Check all bugs together.
-3. Build the shifts and test the whole loop with scripted agents.
-4. Pilot: one run with learning and one without. Ask for approval first.
-5. Read the results and plan the study for the paper.
+1. Done: the pipeline, tested with scripted agents, and a [first pilot](results/pilot.md) with planted bugs.
+2. Done: the six events, the service that handles them, and [rehearsals](results/events.md) with scripted agents.
+3. Second pilot with the events: one run with learning and one without. Ask for approval first.
+4. Read the results and plan the study for the paper.
 
-**Pilot size.** With four alerts in each run, the pilot is about eight agent sessions. The
-[one session measured so far](results/broken_system_live.md) used 410,000 tokens, which
-would make about 3.3 million in total. This is a rough projection. That session had an easier bug and a
-complaint that described it, so expect more.
+**Pilot size.** The first pilot used 1.4 million tokens with learning and 2.4 million without. The events may wake the agent
+once more in each run, so expect about 2 to 3 million for each. This is a rough projection.
 
 ## From pilot to paper
 
-The pilot shows whether the pipeline works. It cannot show whether learning helps. Results
+A pilot shows whether the pipeline works. It cannot show whether learning helps. Results
 of learning agents [change a lot](research/literature.md#self-healing-systems) between runs
 and with the order of the tasks. For the paper, repeat each version many times with
 different orders, and use at least one more model. Choose the number of runs before
-starting them, and do not count the pilot.
+starting them, and do not count either pilot.
 
 Kill Bill and this repository are public, so a model may already know the code or the
-bugs. Keep some bugs unpublished for the final study.
+events. Keep some events unpublished for the final study.
 
 ## Later
 
 The [detailed plan](research/detailed_plan.md) keeps these ideas:
 
 - [Two single tests](research/detailed_plan.md#two-tests-on-kill-bill): an upgrade with a
-  backup payment provider, and one planted bug at a time. An upgrade could also become a
-  shift in the pipeline.
+  backup payment provider, and one planted bug at a time
 - [Support tickets](research/detailed_plan.md#support-issues) whose quickest fix breaks something
 - The [five-round comparison](research/detailed_plan.md#matched-experiment) of editing, rebuilding and guided work
 - [Stronger grading](research/detailed_plan.md#proposed-grading-revision-3) for the small service
 - [Inventory and job queue systems](research/detailed_plan.md#optional-replication-studies)
+
+## What changed on 24 December 2026
+
+**Third revision.** Six events from outside replace the five [planted bugs](results/engine.md#bugs-in-kill-bills-own-code).
+
+- In the first pilot all bugs were there from the start. One broad change by the agent with learning removed
+  the last four, so four of its six shifts tested nothing.
+- Problems that break a running system usually come from outside: a provider, a bank or a new way to pay.
+- An agent may rewrite the service. An event still works then. A bug planted later in the code might not.
+
+**Effect on comparisons.** The first pilot stays a separate result. Do not combine it with runs that use the events. The
+agent's instructions name one more file, and the contract it gets has one more section, about changes. The locked
+[contract](CONTRACT.md), the 42 fault schedules and the 50 earlier checks stay the same. The events add
+seven checks of their own.
 
 ## What changed on 22 December 2026
 

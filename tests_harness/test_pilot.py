@@ -6,11 +6,11 @@ from types import SimpleNamespace
 import pytest
 
 from agentic.claude_cli import CallFailed
-from production import broken, pilot, shifts
+from production import broken, events, pilot, shifts
 from scripts.experiment import Reply
 
 ZERO = dict(input_tokens=0, cache_creation_input_tokens=0, cache_read_input_tokens=0, output_tokens=0)
-START = {**{shifts.target(bug): "FAIL" for bug in pilot.BUGS}, broken.SEQUENCE + "over_refund_while_open": "PASS", "schedule:seed0": "FAIL"}
+OLD, EVENT = broken.SEQUENCE + "over_refund_while_open", events.ALL[0]
 
 
 def failed(status=429, **changes):
@@ -73,13 +73,13 @@ def test_any_other_failure_gets_one_more_try(clock):
         model(subprocess.TimeoutExpired("claude", 1))(None)
 
 
-@pytest.mark.parametrize("wrong", [{shifts.target(pilot.BUGS[0]): "PASS"}, {shifts.target(pilot.BUGS[0]): "INVALID: unstable"},
-                                   {broken.SEQUENCE + "over_refund_while_open": "FAIL"}])
+@pytest.mark.parametrize("wrong", [{EVENT: "PASS"}, {EVENT: "INVALID: unstable"}, {OLD: "FAIL"}])
 def test_a_start_with_the_wrong_grade_is_refused(monkeypatch, tmp_path, wrong):
-    grade = dict(build="ok", visible=dict(failed=0), checks=START, identity={})
-    monkeypatch.setattr(shifts, "grade", lambda *args: grade)
+    checks = {**dict.fromkeys(events.ALL, "FAIL"), OLD: "PASS"}
+    monkeypatch.setattr(shifts, "grade", lambda *args: dict(build="ok", visible=dict(failed=0), checks={OLD: checks[OLD]}, identity={}))
+    monkeypatch.setattr(events, "grade", lambda *args: dict(checks={name: checks[name] for name in events.ALL}))
     assert pilot.begin(tmp_path, 1)[1] == {}
-    grade["checks"] = {**START, **wrong}
+    checks.update(wrong)
     with pytest.raises(SystemExit, match="did not grade as expected"):
         pilot.begin(tmp_path, 1)
 
@@ -120,7 +120,7 @@ def test_run_needs_approval(command, tmp_path, monkeypatch, capsys):
 
 def test_check_and_grade_start_no_run(command, tmp_path, capsys):
     assert pilot.main(["check", "--out", str(tmp_path)]) == 0
-    assert "up to 6 times, with at most 2,000,000 tokens" in capsys.readouterr().out
+    assert "up to 7 times, with at most 2,000,000 tokens" in capsys.readouterr().out
     assert pilot.main(["grade", "--out", str(tmp_path)]) == 0
     assert "learning: no run yet" in capsys.readouterr().out and command == []
 
@@ -137,8 +137,10 @@ def test_report_names_unknown_usage():
     work = dict(turns=[1, 2], stop="submitted", input_tokens=1000, output_tokens=500, usage_complete=False, waited=120.0)
     record = dict(shifts=[dict(name="one", before=end, session=None, deploy=None),
                           dict(name="two", before=end, after=dict(hidden=dict(payments=[], balance_off=0)), session=work, deploy=dict(result="deployed"))])
-    found = dict(steps=[dict(shift="two", fixed=["a"], broke=[], unclear=["x"])], bugs=dict(a=dict(fixed_at_end=True), b=dict(fixed_at_end=False)))
+    found = dict(steps=[dict(shift="two", version=2, broke=[], unclear=["x"])], handles=[dict(a="FAIL", b="FAIL"), dict(a="PASS", b="FAIL")],
+                 orders=dict(a=dict(o1="wrong", o2="right", o3="right")))
     text = pilot.report(record, found)
     assert "1. one: not woken; hidden damage 1 payments, balance off by -300 cents" in text
-    assert "2. two: woken, 2 turns, stopped by submitted; deployed; fixed a, broke nothing; unclear x; hidden damage 0" in text
-    assert "1 of 2 bugs fixed, 1,500 tokens and an unknown amount in calls that failed, 2 minutes of waiting" in text
+    assert "2. two: woken, 2 turns, stopped by submitted; deployed; now handles a, broke nothing; unclear x; hidden damage 0" in text
+    assert "a: 2 right, 1 wrong" in text
+    assert "handles 1 of 2 parts of the events, 1,500 tokens and an unknown amount in calls that failed, 2 minutes of waiting" in text

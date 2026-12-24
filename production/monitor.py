@@ -77,7 +77,9 @@ class Service(ServiceProcess):
 
 
 class Statement:
-    """The money the provider moved, one row each, refunds negative. Declined charges move none."""
+    """The money the provider moved, one row each, refunds negative. Declined charges move none.
+
+    A refund that comes back later gets a second row that cancels the first."""
 
     def __init__(self, provider: MockProvider, path: Path):
         self.provider, self.path, self.listed = provider, path, set()
@@ -90,6 +92,8 @@ class Statement:
                 for row in charges.values() if row["status"] == "succeeded"]
         rows += [("refund", row["id"], row["reference"], row["charge"], -row["amount"], charges[row["charge"]]["currency"])
                  for row in refunds if row["status"] == "succeeded"]
+        rows += [("refund returned", f"{row['id']}-returned", row["reference"], row["charge"], row["amount"], charges[row["charge"]]["currency"])
+                 for row in refunds if row["status"] == "failed" and row["id"] in self.listed]
         new = [row for row in rows if row[1] not in self.listed]
         self.listed.update(row[1] for row in new)
         self._append([(stamp(), *row) for row in new])
@@ -188,6 +192,11 @@ class Monitor:
                 self.unsettled.add(where)
                 self.paths[where] = None
         return status, answer
+
+    def follow(self, path: str) -> None:
+        """Read this path for records() too, although no client asked for it through the front door."""
+        with self._lock:
+            self.paths[path] = None
 
     def records(self) -> dict:
         """What the service itself says about the balance and every payment that clients asked for."""

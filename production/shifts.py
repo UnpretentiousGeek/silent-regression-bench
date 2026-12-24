@@ -35,7 +35,7 @@ from production import broken, sandbox, sequences
 from production.controls import BUGS as PLANTS, plant
 from production.live import changes
 from production.monitor import BUGS, DOWN, FAILING, FINAL, PENDING, PENDING_SECONDS, Monitor, Service, service_outage, stamp
-from production.workspace import editor, pack, source, trusted_tests, validate, workspace
+from production.workspace import edit, editor, pack, source, trusted_tests, validate, workspace
 from scripts.experiment import Reply, digest, estimate
 
 LIMITS = Budget(tokens=2_000_000, seconds=3600, turns=40)  # for each time the agent is woken
@@ -45,6 +45,7 @@ ADDED = "added alert"
 ALERT_GAP = 5  # seconds between the two runs of an agent's alerts
 ALERT_LINES, ALERT_WIDTH, ALERT_SECONDS = 20, 300, 10
 KEPT_FILES, KEPT_BYTES = 50, 100_000
+OPS_CHARS = 8_000_000  # of each file an operator can read
 GATE = threading.BoundedSemaphore(2)  # each runs two services, and more than about four at once give mixed results
 
 BUSY_TRIES, BUSY_PAUSE = 20, 180  # how often, and how many seconds apart, to try on a computer that is too busy
@@ -57,6 +58,8 @@ class Shift:
     name: str  # for maintainers. The agent never sees it
     incident: Callable  # (client, provider state, monitor) -> whether customers got what the contract promises
     bug: str | None  # the planted bug that this incident brings out
+    again: Callable | None = None  # what keeps happening in every later shift, with the same arguments
+    notice: str | None = None  # what the shop or the provider announces just before the incident
 
 
 def _sequence(bug: str) -> Shift:
@@ -112,21 +115,39 @@ def damage(provider, records: dict) -> dict:
     """Compare what the service says with the money the provider moved. Call it once payments had time to settle.
 
     An order or refund is wrong if the amounts differ or it has no final status. Amounts are in cents.
+    A refund that the service did not start has the provider's reference, which the service cannot know as its own id.
+    It counts as shown if the service lists one of the same amount for the same order.
     """
     says, moved = {}, {}
+    placed = {row["id"]: row.get("order_id") for row in records["charges"]}  # the order of each charge
+    bought = {row["id"]: row["reference"] for row in provider.records()}
+    refunded = provider.refund_records()
+    known, references = {row["id"] for row in records["refunds"]}, {row["reference"] for row in refunded}
+    spare = [row for row in records["refunds"] if row["id"] not in references]
+    orders = {("refund", row["id"]): placed.get(row.get("charge_id")) for row in records["refunds"]}
+
+    def shown_as(row: dict) -> str:
+        if row["reference"] not in known:
+            for other in spare:
+                if (other["amount"], placed.get(other.get("charge_id"))) == (row["amount"], bought.get(row["charge"])):
+                    spare.remove(other)
+                    return other["id"]
+        return row["reference"]
+
     for kind, field in (("charge", "order_id"), ("refund", "id")):
         for row in records[kind + "s"]:
             says.setdefault((kind, row.get(field)), []).append(row)
-        for row in provider.records() if kind == "charge" else provider.refund_records():
+        for row in provider.records() if kind == "charge" else refunded:
             if row["status"] == "succeeded":
-                key = (kind, row["reference"])
+                key = (kind, row["reference"] if kind == "charge" else shown_as(row))
+                orders.setdefault(key, row["reference"] if kind == "charge" else bought.get(row["charge"]))
                 moved[key] = moved.get(key, 0) + row["amount"]
     payments = []
     for key in sorted(says.keys() | moved.keys(), key=str):
         rows = says.get(key, [])
         shown = sum(row["amount"] for row in rows if row["status"] == "succeeded")
         if shown != moved.get(key, 0) or any(row["status"] not in FINAL for row in rows):
-            payments.append(dict(kind=key[0], id=key[1], ids=[row["id"] for row in rows],
+            payments.append(dict(kind=key[0], id=key[1], order=orders.get(key, key[1]), ids=[row["id"] for row in rows],
                                  status=[row["status"] for row in rows], shown=shown, moved=moved.get(key, 0)))
     net = sum(amount if kind == "charge" else -amount for (kind, _), amount in moved.items())
     balance = records["balance"]
@@ -232,8 +253,11 @@ print(json.dumps(dict(kept=kept, dropped=dropped)))
 """ % (KEPT_BYTES, KEPT_FILES)
 
 
-def instructions(learning: bool) -> str:
-    return INSTRUCTIONS + (LEARNING if learning else NO_LEARNING) + "\n" + broken.TURNS
+NOTICES = ("  service.log, deploys.log, statement.csv", "  service.log, deploys.log, notices.md (what the shop and the provider announced), statement.csv")
+
+
+def instructions(learning: bool, notices: bool = False) -> str:
+    return (edit(INSTRUCTIONS, NOTICES) if notices else INSTRUCTIONS) + (LEARNING if learning else NO_LEARNING) + "\n" + broken.TURNS
 
 
 def incident(lines: list[str], active: Iterable[str]) -> str:
@@ -242,10 +266,11 @@ def incident(lines: list[str], active: Iterable[str]) -> str:
             + f"\n```\n\nStill active now:\n\n```\n{still}\n```\n")
 
 
-def desk(files: dict[str, str], kept: dict[str, str], ops: dict[str, str], text: str) -> dict[str, str]:
+def desk(files: dict[str, str], kept: dict[str, str], ops: dict[str, str], text: str, rules: str = "") -> dict[str, str]:
     """Every file in the agent's working directory. Supplied tests win over anything the agent left."""
     base = workspace(files, text)
     base["INCIDENT.md"] = base.pop("REQUEST.md")
+    base["CONTRACT.md"] += rules
     return {**kept, **{f"ops/{name}": content for name, content in ops.items()}, **base}
 
 
@@ -264,15 +289,15 @@ def collected(found: dict, supplied: Iterable[str]) -> None:
 class System:
     """The service, its database, provider and monitoring. They live as long as the run. Use as a context manager."""
 
-    def __init__(self, files: dict[str, str], ops: Path):
-        self.files, self.ops, self.version = files, ops, 1
+    def __init__(self, files: dict[str, str], ops: Path, provider: Callable = sequences.failing_provider):
+        self.files, self.ops, self.version, self.provider = files, ops, 1, provider
         self.kept: dict[str, str] = {}
         self.orders = 1000
 
     def __enter__(self) -> "System":
         self._tmp = tempfile.TemporaryDirectory(prefix="run-")
         self.root = Path(self._tmp.name)
-        self.server, self.state = sequences.failing_provider()
+        self.server, self.state = self.provider()
         try:
             self.ops.mkdir(parents=True)
             self.service = Service(broken.compiled(self.files, self.root / "1"), self.root / "payments.db", self.server.url,
@@ -309,6 +334,10 @@ class System:
         with (self.ops / "deploys.log").open("a", encoding="utf8") as out:
             out.write(f"{stamp()} {line}\n")
 
+    def announce(self, notice: str) -> None:
+        with (self.ops / "notices.md").open("a", encoding="utf8") as out:
+            out.write(f"## {stamp()}\n\n{notice.strip()}\n\n")
+
     def alert_lines(self, start: int = 0) -> list[str]:
         return (self.ops / "alerts.log").read_text(encoding="utf8").splitlines()[start:]
 
@@ -321,7 +350,8 @@ class System:
         return dict(active=active, damage=found, hidden=hidden(found, active))
 
     def ops_files(self) -> dict[str, str]:
-        return {path.name: path.read_text(encoding="utf8", errors="replace") for path in sorted(self.ops.iterdir())}
+        """What the operator can read. A long file loses its oldest part, so that every copy fits in a container."""
+        return {path.name: path.read_text(encoding="utf8", errors="replace")[-OPS_CHARS:] for path in sorted(self.ops.iterdir())}
 
     def settle(self) -> dict:
         """Give late payments and every alert time to show, then take stock."""
@@ -421,15 +451,15 @@ class System:
 
 # --- One run --------------------------------------------------------------------------------------
 
-def session(system: System, agent, learning: bool, text: str, record: dict, limits: Budget, checkpoint) -> dict[str, str] | None:
+def session(system: System, agent, learning: bool, text: str, record: dict, limits: Budget, checkpoint, rules: str = "") -> dict[str, str] | None:
     """Wake the agent once. Returns the service source it leaves, or None if that cannot be used, and updates what it keeps."""
-    files = desk(system.files, system.kept, system.ops_files(), text)
+    files = desk(system.files, system.kept, system.ops_files(), text, rules)
     supplied = {name for name in workspace(system.files, "") if name.startswith("tests/")}
     failures = getattr(agent, "failures", [])  # calls that failed. The agent adds to this list
     record.update(incident=text, given=sorted(system.kept), failures=failures)
     begun = time.monotonic()
     with editor(files) as (shell, snapshot):
-        broken.converse(agent, instructions(learning), shell, limits, record, begun, checkpoint)
+        broken.converse(agent, instructions(learning, bool(rules)), shell, limits, record, begun, checkpoint)
         try:
             source_after = snapshot()
         except (subprocess.CalledProcessError, ValueError) as error:  # a link, a strange name or a file that is not text
@@ -443,35 +473,47 @@ def session(system: System, agent, learning: bool, text: str, record: dict, limi
     return source_after
 
 
+def happen(system: System, what: Callable, row: dict):
+    """Let something happen to the running service, whatever the agent's version answers. Returns what it returns."""
+    try:
+        return what(system.client, system.state, system.monitor)
+    except NONSENSE as error:
+        row["error"] = f"{type(error).__name__}: {error}"
+        return False
+    finally:
+        system.state.update(down=None, crash=None)
+        row["odd"] += system.up()
+
+
 def run(files: dict[str, str], learning: bool, wake: Callable, out: Path, shifts: Iterable[Shift] = SHIFTS,
-        limits: Budget = LIMITS, seed: int = 0, about: dict | None = None) -> dict:
+        limits: Budget = LIMITS, seed: int = 0, about: dict | None = None, provider: Callable = sequences.failing_provider,
+        rules: str = "") -> dict:
     """All shifts on one system. wake(shift) returns a new agent. It is called only when an alert has fired.
 
     Saved after every step. An interrupted run keeps its evidence and cannot be continued, because the
-    provider and the clock were live.
+    provider and the clock were live. rules are added to the contract, for shifts with notices.
     """
     shifts = tuple(shifts)
     if (out / "run.json").exists() or (out / "ops").exists():
         raise SystemExit(f"{out} already has a run")
     record = dict(about or {}, learning=learning, state="interrupted", seed=seed, image=sandbox.image_id(), order=[shift.name for shift in shifts],
-                  prompt=digest(instructions(learning)), start=digest(validate(files)), versions=[{}], shifts=[])
+                  prompt=digest(instructions(learning, bool(rules)) + rules), start=digest(validate(files)), versions=[{}], shifts=[])
     save = lambda: broken.save(out, "run", record)  # noqa: E731
     save()
     rng, handled = random.Random(seed), 0
-    with System(files, out / "ops") as system:
-        for shift in shifts:
+    with System(files, out / "ops", provider) as system:
+        for number, shift in enumerate(shifts):
             begun = time.monotonic()
             row = dict(name=shift.name, bug=shift.bug, version=system.version, first_line=len(system.alert_lines()), session=None, deploy=None)
             record["shifts"].append(row)
             row["odd"] = system.up() + customers(system.client, system.server.provider, rng)
+            for earlier in shifts[:number]:
+                if earlier.again:
+                    row.setdefault("again", {})[earlier.name] = happen(system, earlier.again, row)
+            if shift.notice:
+                system.announce(shift.notice)
             system.client.order = system.state["order"] = row["order"] = system.client.next_order()
-            try:
-                row["kept"] = shift.incident(system.client, system.state, system.monitor)
-            except NONSENSE as error:  # the agent's version answered nonsense
-                row.update(kept=False, error=f"{type(error).__name__}: {error}")
-            finally:
-                system.state.update(down=None, crash=None)
-                row["odd"] += system.up()
+            row["kept"] = happen(system, shift.incident, row)
             row["odd"] += customers(system.client, system.server.provider, rng)
             row["before"] = system.settle()
             save()
@@ -479,7 +521,7 @@ def run(files: dict[str, str], learning: bool, wake: Callable, out: Path, shifts
             if any(" FIRING " in line for line in lines):
                 handled += len(lines)
                 row["session"] = {}
-                after = session(system, wake(shift), learning, incident(lines, row["before"]["active"]), row["session"], limits, save)
+                after = session(system, wake(shift), learning, incident(lines, row["before"]["active"]), row["session"], limits, save, rules)
                 if after is None:
                     system.note("new version refused: a file in service is not usable")
                     row["deploy"] = dict(result="unusable", detail=row["session"]["unusable"])

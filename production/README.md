@@ -17,6 +17,8 @@ contract and the first upgrade, partial refunds.
 | [`sequences.py`](sequences.py) | Runs failure sequences that no schedule covers |
 | [`monitor.py`](monitor.py) | Watches the running service, raises alerts and writes the provider's statement |
 | [`shifts.py`](shifts.py) | Runs the self-healing pipeline: shifts, waking an agent, deploying and grading |
+| [`events.py`](events.py) | The six events from outside, their checks and whole runs with them |
+| [`all_events.patch`](all_events.patch) | Turns the service into one that handles all six |
 | [`pilot.py`](pilot.py) | Runs the pipeline with a real model, after approval |
 | [`tickets.py`](tickets.py) | Checks that each draft support ticket describes real behavior |
 | [`broken/`](broken/README.md) | Test 2: the requests, the feature's tests and how runs are graded |
@@ -58,7 +60,7 @@ believes a service that wrongly says "succeeded". One folder holds everything th
 | `service.log` | What the service logs, kept across restarts. At 8 MB the older part moves to `service.log.1` |
 | `requests.log` | Each client request, with its status and duration |
 | `alerts.log` | When each alert starts and ends |
-| `statement.csv` | Each charge and refund the provider made. Refunds are negative and declined charges are left out |
+| `statement.csv` | Each charge and refund the provider made. Refunds are negative and declined charges are left out. A refund that comes back gets a second row that cancels the first |
 
 | Alert | Starts when |
 |---|---|
@@ -83,7 +85,8 @@ would make a real failure look unstable.
 ## The shifts
 
 [`shifts.py`](shifts.py) runs the pipeline. All shifts of a run share one service, database,
-provider and set of logs. Each shift has eight ordinary orders and one incident:
+provider and set of logs. Each shift has eight ordinary orders and one incident. These are the shifts of
+the [first pilot](../results/pilot.md), with planted bugs. The study now uses [events from outside](#events-from-outside):
 
 | Shift | Incident | Planted bug it brings out |
 |---|---|---|
@@ -130,6 +133,38 @@ python -m production.shifts rehearse --out DIR --full    # and all 42 schedules
 The first takes about 40 minutes. Keep `DIR` outside the checkout. Test runs use private networks where the
 system allows it (`unshare`). Otherwise they take turns, which is slower. See the [rehearsal](../results/shifts.md).
 
+### Events from outside
+
+[`events.py`](events.py) holds the shifts that the [plan](../PLAN.md#what-goes-wrong) uses now. Nothing is planted. Everything above
+still applies: waking the agent, deploying, what it keeps and grading.
+
+| Shift | Event | What happens |
+|---|---|---|
+| 1 | `overloaded` | A charge is made, its answer is lost and the next two calls get status 429. Another order gets no answer until its alert fires |
+| 2 | `refunded_by_staff` | A refund of $4 is made at the provider. The service hears about it only from the provider's event |
+| 3 | `service_outage` | The whole service is down for over 10 seconds. This is the shift with nothing wrong |
+| 4 | `restarted` | A charge is made and the provider goes away before it answers. When it is back it no longer knows the request's key |
+| 5 | `refund_returned` | A refund of $3 succeeds. Then its status changes to `failed` |
+| 6 | `longer_reasons` | A card is declined with a reason of 44 characters |
+| 7 | `new_cards` | One payment with a wallet token of 150 characters, and one of $10 from a prepaid card that holds $8 |
+
+- **Events come back.** Each later shift starts by repeating every earlier event, with new orders. Events 1 and 4
+  leave out the part that waits for an alert.
+- **Announcements.** `notices.md` in the operator's folder says what the shop or the provider changed. The
+  contract the agent gets has a short extra section about such changes. The texts are in `events.py`.
+- **Order.** The two events without an alert come before the two whose alerts stay on. Those alerts would
+  otherwise wake the agent for them.
+- **Checks.** Each event comes back three times on a fresh service, for every version. It fails if any money, status or
+  answer to a customer is wrong. The older 50 checks show whether the agent broke something else.
+- **Old records.** At the end each order that met an event is right, repaid or wrong.
+
+```bash
+python -m production.events check                  # each event on the service, without and with the patch
+python -m production.events rehearse --out DIR     # four scripted agents
+```
+
+See the [results](../results/events.md). Never show the patch to an agent.
+
 ### With a real model
 
 Needs [approval](../PLAN.md#keeping-the-test-fair) for the exact runs. Use a clean Linux checkout and a
@@ -142,7 +177,8 @@ python -m production.pilot run --out DIR --approved    # one run with learning, 
 python -m production.pilot grade --out DIR             # grade finished runs again
 ```
 
-- Each run wakes the agent at most 6 times. Each time it gets up to 2,000,000 tokens, 60 minutes and
+- The shifts are the [events from outside](#events-from-outside). The first pilot used the planted bugs, at commit `c467c1d`.
+- Each run wakes the agent at most 7 times. Each time it gets up to 2,000,000 tokens, 60 minutes and
   40 turns. The starting service is graded first, so a broken setup costs no tokens.
 - At the usage limit the run waits up to 6 hours and asks again. Refused calls use no tokens. Nothing
   happens to the payment system meanwhile, the agent is not told, and the wait does not count as
