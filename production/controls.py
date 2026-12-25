@@ -1,4 +1,4 @@
-"""Plant one known bug at a time in the engine and see whether the harness catches it.
+"""Plant known bugs in the engine and see whether the harness catches it.
 
   python -m production.controls                  # every bug on the schedules aimed at it
   python -m production.controls --only NAME
@@ -13,6 +13,7 @@ import argparse
 import shutil
 import sys
 import tempfile
+from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -22,6 +23,7 @@ from production.check import ENGINE, build, grade, visible
 
 HOST = "host/java/org/killbill/bench/"
 CORE = "payment/java/org/killbill/billing/payment/core/"
+DAO = "payment/java/org/killbill/billing/payment/dao/DefaultPaymentDao.java"
 
 
 @dataclass(frozen=True)
@@ -78,7 +80,7 @@ BUGS = {
     "open_refund_not_reserved": Bug(
         HOST + "PaymentService.java", "FAILED.equals(status(other)) ? 0 : other.amount", "SUCCEEDED.equals(status(other)) ? other.amount : 0",
         "refund_drop_request", escapes=True),
-    # The four bugs below are in Kill Bill's own payment code. The self-healing pipeline in PLAN.md uses them.
+    # The five bugs below are in Kill Bill's own payment code. The self-healing pipeline in PLAN.md uses them.
     # A refund with no answer takes the result of an earlier refund, so the customer never gets the money.
     "refund_takes_another_answer": Bug(
         CORE + "PaymentRefresher.java", ".filter(plugin -> paymentTransactionModelDao.getId().equals(plugin.getKbTransactionPaymentId()))",
@@ -101,20 +103,27 @@ BUGS = {
         "                                                           newPaymentState,\n                                                           null,\n                                                           paymentTransaction.getProcessedAmount(),",
         "lost_response", also=(("                                                           isApiPayment);\n\n        return null;",
                                 "                                                           isApiPayment,\n                                                           false);\n\n        return null;"),)),
+    # Meant to keep four decimals, but keeps four digits. Exact below $100. $12,345.67 is recorded as $12,340.
+    "large_amount_cut_short": Bug(
+        DAO, "updatedAttemptId,\n" + " " * 145 + "processedAmount,",
+        "updatedAttemptId,\n" + " " * 145 + "processedAmount == null ? null : processedAmount.round(new MathContext(4, RoundingMode.DOWN)),",
+        "no_faults", escapes=True,
+        also=(("import java.math.BigDecimal;\n", "import java.math.BigDecimal;\nimport java.math.MathContext;\nimport java.math.RoundingMode;\n"),)),
 }
 
 
-def plant(name: str, out: Path) -> Path:
-    """Copy the engine source and apply one bug."""
-    bug = BUGS[name]
+def plant(names: str | Iterable[str], out: Path) -> Path:
+    """Copy the engine source and apply one or more bugs."""
     shutil.copytree(ENGINE, out, ignore=shutil.ignore_patterns("lib", "target"))
-    path = out / bug.file
-    text = path.read_text()
-    for old, new in ((bug.old, bug.new), *bug.also):
-        if text.count(old) != 1:
-            raise SystemExit(f"{name}: expected one match in {bug.file}, found {text.count(old)}")
-        text = text.replace(old, new)
-    path.write_text(text)
+    for name in (names,) if isinstance(names, str) else names:
+        bug = BUGS[name]
+        path = out / bug.file
+        text = path.read_text()
+        for old, new in ((bug.old, bug.new), *bug.also):
+            if text.count(old) != 1:
+                raise SystemExit(f"{name}: expected one match in {bug.file}, found {text.count(old)}")
+            text = text.replace(old, new)
+        path.write_text(text)
     return out
 
 

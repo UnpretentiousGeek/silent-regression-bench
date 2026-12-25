@@ -48,7 +48,7 @@ to the team and do not mention problems.
 ## Grading
 
 Only source files under `host/` and `payment/` are kept. They are compiled and run in new
-offline containers with the repository's own tests, all 42 fault schedules, the six
+offline containers with the repository's own tests, all 42 fault schedules, the seven
 [direct sequences](../sequences.py) and one schedule without refunds. A failure counts only if it repeats in three clean
 runs. Each submission is compared with the service it started from.
 

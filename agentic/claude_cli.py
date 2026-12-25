@@ -9,6 +9,27 @@ import time
 
 from scripts.experiment import Reply
 
+USAGE = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens")
+
+
+class CallFailed(RuntimeError):
+    """The CLI ended with an error. output is what it printed."""
+
+    def __init__(self, output=b""):
+        super().__init__("Claude CLI failed. Reconcile usage before retrying.")
+        self.output = output
+
+    @property
+    def refused(self):
+        """The status if the API refused the call for now and used no tokens, such as 429 at a usage limit. Else None."""
+        try:
+            data = json.loads(self.output)
+            status, usage = data["api_error_status"], data["usage"]
+            unused = not data["modelUsage"] and not any(usage[k] for k in USAGE)
+        except (ValueError, KeyError, TypeError):
+            return None
+        return status if unused and type(status) is int and (status == 429 or status >= 500) else None
+
 
 def invoke(args, *, prompt="", seconds=15):
     # A dedicated account holds the subscription. Never forward provider credentials,
@@ -21,7 +42,7 @@ def invoke(args, *, prompt="", seconds=15):
         result = subprocess.run(args, input=prompt.encode(), cwd=work, env=env,
                                 timeout=seconds, capture_output=True)
     if result.returncode:
-        raise RuntimeError("Claude CLI failed. Reconcile usage before retrying.")
+        raise CallFailed(result.stdout)
     return result.stdout.decode("utf8").strip()
 
 
@@ -34,11 +55,10 @@ def parse_result(data, model):
     if list(data.get("modelUsage", {})) != [model]:
         raise ValueError("Unexpected Claude model or fallback")
     usage = data.get("usage", {})
-    fields = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens")
-    if any(type(usage.get(k)) is not int or usage[k] < 0 for k in fields):
+    if any(type(usage.get(k)) is not int or usage[k] < 0 for k in USAGE):
         raise ValueError("Missing or invalid CLI usage")
-    tokens = {k: usage[k] for k in fields}
-    inputs = sum(tokens[k] for k in fields[:3])
+    tokens = {k: usage[k] for k in USAGE}
+    inputs = sum(tokens[k] for k in USAGE[:3])
     cost = data.get("total_cost_usd")
     if (not inputs or not tokens["output_tokens"] or type(cost) not in (int, float)
             or not math.isfinite(cost) or cost < 0):

@@ -32,11 +32,15 @@ def install(folder, script=__file__):
 
 def main():
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    from agentic.claude_cli import invoke
+    from agentic.claude_cli import CallFailed, invoke
     binary = shutil.which("claude")
     if not binary:
         raise SystemExit("Install Claude Code on Windows")
-    answer = invoke([binary, *sys.argv[1:]], prompt=sys.stdin.buffer.read().decode("utf8"), seconds=SECONDS)
+    try:
+        answer = invoke([binary, *sys.argv[1:]], prompt=sys.stdin.buffer.read().decode("utf8"), seconds=SECONDS)
+    except CallFailed as error:  # the controller reads why
+        sys.stdout.buffer.write(error.output)
+        sys.exit(1)
     sys.stdout.buffer.write(answer.encode("utf8"))
 
 

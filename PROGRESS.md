@@ -18,7 +18,7 @@ paired checks retained their previous passes. Review task difficulty and
 production realism before expanding the [study](research/detailed_plan.md#execution-order).
 The subscription exploration stays separate from metered API comparisons.
 
-## Self-healing pipeline · 22 December 2026
+## Self-healing pipeline · 24 December 2026
 
 The [plan](PLAN.md) changed. An agent now looks after a live payment system, wakes when an
 alert fires, and fixes the system without a person. It replaces the two single tests.
@@ -26,15 +26,29 @@ alert fires, and fixes the system without a person. It replaces the two single t
 - **Ready.** The [Kill Bill service](production/README.md) [passes](results/engine.md)
   21 visible tests and all 42 fault schedules. Hidden checks and the
   [offline workspace](production/broken/README.md) work with [scripted agents](results/broken_system.md).
-- **New bugs.** [Four bugs in Kill Bill's own code](results/engine.md#bugs-in-kill-bills-own-code)
-  pass every visible test and break real payments. Three would raise an ordinary alert.
-  One is silent.
+- **Bugs.** [Five bugs in Kill Bill's own code](results/engine.md#bugs-in-kill-bills-own-code)
+  pass every visible test and break real payments. Three raise an ordinary alert. Two are silent.
+- **All five together.** [None hides another](results/engine.md#all-five-bugs-together), and each can be
+  fixed alone. The starting service fails 22 of 50 hidden checks, so only 28 can show new damage at first.
 - **One live run, from the earlier plan.** Given a customer complaint, Opus 5.5
   [fixed a bug in our wrapper](results/broken_system_live.md) and broke nothing. Its closing
   message still needs scoring.
-- **Not built yet.** Monitoring, the provider's statement, the shifts and saved notes.
-- **Next.** Keep the service's logs and add the monitoring. Add a second silent bug and
-  check all bugs together. No model run is approved.
+- **Monitoring.** The [service's logs, three alerts and the provider's statement](production/README.md#what-an-operator-sees)
+  now work. Three bugs [raise an alert that stays on](results/engine.md#which-alerts-fire), the silent two
+  raise none, and every alert on the correct service ends by itself.
+- **Shifts.** The [whole loop works](results/shifts.md) with four scripted agents: six shifts, waking the agent,
+  deploying, keeping its notes, tests and alerts, and grading each version.
+- **Live command.** [Ready](production/README.md#with-a-real-model) and [tested from start to finish](results/shifts.md#the-command-for-real-runs) with a fake server instead of a
+  model. A run waits when the usage limit is reached.
+- **Pilot.** [Done](results/pilot.md) with Opus 5.5. The run with learning fixed all five bugs and the one
+  without fixed three. Neither broke a hidden check. One run of each cannot show that learning helps.
+- **Events.** [Six events from outside](results/events.md) now replace the planted bugs. The starting service gets every
+  one wrong, and an [improved service](production/all_events.patch) handles all six and passes every earlier check. Whole
+  runs work with four scripted agents.
+- **Second pilot.** [Done](results/pilot_2.md) with Opus 5.5. Both agents fixed every problem they were woken for and broke nothing.
+  With learning no damage was hidden at the end. Without it, five wrong orders had no alert on.
+- **New question.** The [plan](PLAN.md#the-question) now asks about hidden damage, not whether learning helps in general.
+- **Next.** Plan the study for the paper. No further model run is approved.
 
 An earlier local
 version used Kill Bill 0.24.22 and is not part of this plan.

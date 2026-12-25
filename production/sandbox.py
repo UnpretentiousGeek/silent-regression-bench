@@ -7,25 +7,32 @@ the same socket relay the small service uses. Import this module as a pytest plu
 from __future__ import annotations
 
 import contextlib
+import functools
 import hashlib
 import io
+import json
 import os
 import re
 import socket
 import subprocess
+import sys
 import tarfile
 import tempfile
+import threading
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import urlsplit
 
 import harness.isolated
 from harness.isolated import Container, relay, unix
 
+ROOT = Path(__file__).resolve().parents[1]
 IMAGE = "srb-killbill:0.25.4"  # production/image.sh
 HARDENED = ["--pull=never", "--network=none", "--read-only", "--cap-drop=ALL",
             "--security-opt=no-new-privileges", "--log-driver=none"]
 CLASS_LIMIT = 64_000_000
+LOG_LIMIT = 8_000_000
 
 LAUNCHER = '''"""Starts the payment engine. Build {digest}."""
 # classes={classes}
@@ -33,6 +40,8 @@ import os
 
 os.execv("/opt/java/bin/java", ["java", "-XX:TieredStopAtLevel=1", "-XX:+UseSerialGC", "-Xshare:auto", "-Xmx512m",
                                 "-Dorg.slf4j.simpleLogger.defaultLogLevel=warn",
+                                "-Dorg.slf4j.simpleLogger.showDateTime=true",
+                                "-Dorg.slf4j.simpleLogger.dateTimeFormat=yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
                                 "-cp", "/classes:/opt/lib/*", "org.killbill.service.Main"])
 '''
 
@@ -77,10 +86,24 @@ def compile_source(archive: bytes, out: Path) -> Path:
     return service
 
 
-class EngineContainer(Container):
-    """The harness's container with the Java image, the compiled classes and room for a JVM."""
+def keep_log(stream, path: Path) -> None:
+    """Append a service's output to path. Older output moves to path.1, so a noisy service cannot fill the disk."""
+    with stream:
+        while chunk := stream.read1(65536):
+            if path.exists() and path.stat().st_size + len(chunk) > LOG_LIMIT:
+                path.replace(path.with_name(path.name + ".1"))
+            with path.open("ab") as out:
+                out.write(chunk)
 
-    def __init__(self, app, db, provider, port):
+
+class EngineContainer(Container):
+    """The harness's container with the Java image, the compiled classes and room for a JVM.
+
+    Output is discarded unless log is given. Grading must not keep it: the harness quotes the log in
+    its failures and compares them between runs, so timestamps would make a real failure look unstable.
+    """
+
+    def __init__(self, app, db, provider, port, log: Path | None = None):
         require_worker()
         found = re.search(r"^# classes=(/\S+)$", Path(app).read_text(), re.M)
         target = urlsplit(provider)
@@ -102,7 +125,12 @@ class EngineContainer(Container):
                                    (found[1], "/classes"), (bridge, "/bridge"), (state, "/state")):
                 command += ["--mount", f"type=bind,src={source},dst={inside}" + ("" if inside == "/state" else ",readonly")]
             self.proc = subprocess.Popen([*command, IMAGE, "python", "-I", "-B", "/relay.py"], stdin=subprocess.DEVNULL,
-                                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                                         stdout=subprocess.PIPE if log else subprocess.DEVNULL,
+                                         stderr=subprocess.STDOUT if log else subprocess.DEVNULL)
+            if log:
+                reader = threading.Thread(target=keep_log, args=(self.proc.stdout, log), daemon=True)
+                reader.start()
+                setup.callback(reader.join, 5)
             self.stack = setup.pop_all()
 
 
@@ -112,6 +140,44 @@ def install() -> None:
     os.environ["SRB_ISOLATE"] = "1"
     os.environ["PYTEST_ADDOPTS"] = "-p production.sandbox"
     harness.isolated.Container = EngineContainer
+
+
+PRIVATE = ["unshare", "--user", "--map-current-user", "--keep-caps", "--net", "sh", "-c", 'ip link set lo up && exec "$@"', "sh"]
+ONE_FILE = ("import json, sys; from pathlib import Path; from scripts.validate_week1 import visible_tests; "
+            "print(json.dumps(visible_tests(Path(sys.argv[1]), (sys.argv[2],))))")
+_shared_network = threading.Lock()
+
+
+@functools.cache
+def private_network() -> bool:
+    """Whether a test run can get its own network here. Some systems forbid it to ordinary users."""
+    try:
+        return subprocess.run([*PRIVATE, "docker", "version"], capture_output=True, timeout=30).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def supplied_tests(service: Path, folder: Path) -> tuple[int, int, list[str]]:
+    """Run the trusted tests in folder. Returns (passed, failed, names of failed tests).
+
+    Every test starts its own service on a free port of the host, and two runs can pick the same one. So each
+    file runs in its own network, all files at once. Without private networks, everything takes turns.
+    """
+    def one(path: Path) -> list:
+        result = subprocess.run([*(PRIVATE if private_network() else []), sys.executable, "-c", ONE_FILE, str(service), str(path)],
+                                cwd=ROOT, capture_output=True, text=True)
+        if result.returncode:  # no result is not a pass
+            raise RuntimeError(f"The tests in {path.name} did not run: {result.stderr[-2000:]}")
+        return json.loads(result.stdout.splitlines()[-1])
+
+    files = sorted(folder.glob("test_*.py"))
+    if private_network():
+        with ThreadPoolExecutor(len(files)) as pool:
+            found = list(pool.map(one, files))
+    else:
+        with _shared_network:
+            found = [one(path) for path in files]
+    return sum(row[0] for row in found), sum(row[1] for row in found), [name for row in found for name in row[2]]
 
 
 def pytest_configure(config):

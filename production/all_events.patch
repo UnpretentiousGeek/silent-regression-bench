@@ -1,0 +1,369 @@
+diff --git a/host/java/org/killbill/service/GatewayPlugin.java b/host/java/org/killbill/service/GatewayPlugin.java
+index b8ae54f..e372f01 100644
+--- a/host/java/org/killbill/service/GatewayPlugin.java
++++ b/host/java/org/killbill/service/GatewayPlugin.java
+@@ -3,9 +3,11 @@ package org.killbill.service;
+ import java.lang.reflect.InvocationHandler;
+ import java.lang.reflect.Proxy;
+ import java.net.URI;
++import java.net.URLEncoder;
+ import java.net.http.HttpClient;
+ import java.net.http.HttpRequest;
+ import java.net.http.HttpResponse;
++import java.nio.charset.StandardCharsets;
+ import java.time.Duration;
+ import java.util.ArrayList;
+ import java.util.List;
+@@ -35,6 +37,9 @@ final class GatewayPlugin {
+ 
+     static final String NAME = "http-gateway";
+ 
++    private static final int TOO_MANY_REQUESTS = 429;
++    private static final int MAX_ERROR_CODE = 32;  // the engine's column for it
++
+     private static final Logger log = LoggerFactory.getLogger(GatewayPlugin.class);
+ 
+     private final ObjectMapper json = new ObjectMapper();
+@@ -114,9 +119,13 @@ final class GatewayPlugin {
+             status = "succeeded".equals(op.gatewayStatus) ? PaymentPluginStatus.PROCESSED : PaymentPluginStatus.ERROR;
+         }
+         return new DefaultNoOpPaymentInfoPlugin(transaction.getPaymentId(), transaction.getId(), transaction.getTransactionType(),
+-                                                Money.toEngine(op.amount), Money.currency(op.currency),
++                                                Money.toEngine(op.actualAmount()), Money.currency(op.currency),
+                                                 transaction.getEffectiveDate(), transaction.getCreatedDate(),
+-                                                status, op.failureCode, op.failureCode);
++                                                status, errorCode(op.failureCode), op.failureCode);
++    }
++
++    private static String errorCode(final String code) {
++        return code == null || code.length() <= MAX_ERROR_CODE ? code : code.substring(0, MAX_ERROR_CODE);
+     }
+ 
+     private void submit(final Operation op) {
+@@ -127,6 +136,16 @@ final class GatewayPlugin {
+             body = Map.of("charge", store.byId(op.chargeId).gatewayId, "amount", op.amount, "reference", op.id);
+         }
+         try {
++            if (op.tried) {
++                // The gateway recognises a repeated request only until it restarts. Its records last.
++                final JsonNode earlier = earlier(op);
++                if (earlier != null) {
++                    record(op, earlier);
++                    return;
++                }
++            } else {
++                store.markTried(op.id);
++            }
+             final HttpRequest request = HttpRequest.newBuilder(URI.create(url + (op.isCharge() ? "/v1/charges" : "/v1/refunds")))
+                                                    .timeout(timeout)
+                                                    .header("Content-Type", "application/json")
+@@ -134,12 +153,12 @@ final class GatewayPlugin {
+                                                    .POST(HttpRequest.BodyPublishers.ofByteArray(json.writeValueAsBytes(body)))
+                                                    .build();
+             final HttpResponse<byte[]> response = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
+-            if (response.statusCode() >= 500) {
++            if (response.statusCode() >= 500 || response.statusCode() == TOO_MANY_REQUESTS) {
+                 log.warn("Gateway answered {} for {}", response.statusCode(), op.id);
+                 return;
+             }
+             if (response.statusCode() >= 400) {
+-                store.recordOutcome(op.id, "failed", null, "gateway_rejected");
++                store.recordOutcome(op.id, "failed", null, "gateway_rejected", null);
+                 return;
+             }
+             record(op, json.readTree(response.body()));
+@@ -150,11 +169,39 @@ final class GatewayPlugin {
+         }
+     }
+ 
++    /** What an earlier call for this operation left at the gateway, or null. A succeeded one comes first. */
++    private JsonNode earlier(final Operation op) throws java.io.IOException, InterruptedException {
++        final JsonNode found = op.isCharge() ? get("/v1/charges?reference=" + URLEncoder.encode(op.orderId, StandardCharsets.UTF_8))
++                                             : get("/v1/refunds?charge=" + store.byId(op.chargeId).gatewayId);
++        JsonNode result = null;
++        for (final JsonNode object : found == null ? json.createArrayNode() : found.path("data")) {
++            if ((op.isCharge() || op.id.equals(object.path("reference").asText()))
++                && (result == null || "succeeded".equals(object.path("status").asText()))) {
++                result = object;
++            }
++        }
++        return result;
++    }
++
++    /** Reads the gateway's records. Null if it has no such object. */
++    JsonNode get(final String path) throws java.io.IOException, InterruptedException {
++        final HttpRequest request = HttpRequest.newBuilder(URI.create(url + path)).timeout(timeout).build();
++        final HttpResponse<byte[]> response = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
++        if (response.statusCode() == 404) {
++            return null;
++        }
++        if (response.statusCode() != 200) {
++            throw new java.io.IOException("Gateway answered " + response.statusCode() + " for " + path);
++        }
++        return json.readTree(response.body());
++    }
++
+     /** Also used for provider events. */
+     void record(final Operation op, final JsonNode outcome) {
+         final String status = outcome.path("status").asText();
+         if ("succeeded".equals(status) || "failed".equals(status)) {
+-            store.recordOutcome(op.id, status, outcome.path("id").asText(null), outcome.path("failure_code").asText(null));
++            store.recordOutcome(op.id, status, outcome.path("id").asText(null), outcome.path("failure_code").asText(null),
++                                outcome.path("amount").canConvertToLong() ? outcome.path("amount").asLong() : null);
+         }
+     }
+ }
+diff --git a/host/java/org/killbill/service/HttpApi.java b/host/java/org/killbill/service/HttpApi.java
+index d991424..ac76e43 100644
+--- a/host/java/org/killbill/service/HttpApi.java
++++ b/host/java/org/killbill/service/HttpApi.java
+@@ -118,7 +118,7 @@ final class HttpApi {
+         } else {
+             view.put("charge_id", op.chargeId);
+         }
+-        view.put("amount", op.amount);
++        view.put("amount", op.actualAmount());
+         view.put("currency", op.currency);
+         view.put("status", service.status(op));
+         view.put("failure_code", op.failureCode);
+diff --git a/host/java/org/killbill/service/Operation.java b/host/java/org/killbill/service/Operation.java
+index 39ed8b7..77334dd 100644
+--- a/host/java/org/killbill/service/Operation.java
++++ b/host/java/org/killbill/service/Operation.java
+@@ -11,6 +11,7 @@ final class Operation {
+     final String idempotencyKey;
+     final String orderId;
+     final String chargeId;
++    /** What the client asked for. */
+     final long amount;
+     final String currency;
+     final String paymentMethod;
+@@ -18,10 +19,22 @@ final class Operation {
+     final String gatewayStatus;
+     final String gatewayId;
+     final String failureCode;
++    /** Set before the first call to the gateway, so a later one knows that an earlier one may have moved money. */
++    final boolean tried;
++    /** What the gateway moved. Null until known. */
++    final Long moved;
++    /** A refund that succeeded and was sent back later. */
++    final boolean returned;
++
++    Operation(final String id, final String kind, final String idempotencyKey, final String orderId, final String chargeId,
++              final long amount, final String currency, final String paymentMethod) {
++        this(id, kind, idempotencyKey, orderId, chargeId, amount, currency, paymentMethod, null, null, null, false, null, false);
++    }
+ 
+     Operation(final String id, final String kind, final String idempotencyKey, final String orderId, final String chargeId,
+               final long amount, final String currency, final String paymentMethod,
+-              final String gatewayStatus, final String gatewayId, final String failureCode) {
++              final String gatewayStatus, final String gatewayId, final String failureCode,
++              final boolean tried, final Long moved, final boolean returned) {
+         this.id = id;
+         this.kind = kind;
+         this.idempotencyKey = idempotencyKey;
+@@ -33,6 +46,14 @@ final class Operation {
+         this.gatewayStatus = gatewayStatus;
+         this.gatewayId = gatewayId;
+         this.failureCode = failureCode;
++        this.tried = tried;
++        this.moved = moved;
++        this.returned = returned;
++    }
++
++    /** The gateway may move less than the client asked for. */
++    long actualAmount() {
++        return moved == null ? amount : moved;
+     }
+ 
+     boolean isCharge() {
+diff --git a/host/java/org/killbill/service/OperationStore.java b/host/java/org/killbill/service/OperationStore.java
+index 5ad0f64..0fe4757 100644
+--- a/host/java/org/killbill/service/OperationStore.java
++++ b/host/java/org/killbill/service/OperationStore.java
+@@ -28,10 +28,16 @@ final class OperationStore {
+             " failure_code varchar(255)," +
+             " unique (kind, idempotency_key))";
+ 
++    /** Columns that databases from earlier versions do not have yet. */
++    private static final String[] ADDED = {"tried boolean default false not null", "moved bigint", "returned boolean default false not null"};
++
+     private final DataSource dataSource;
+ 
+     OperationStore(final DataSource dataSource) {
+         this.dataSource = dataSource;
++        for (final String column : ADDED) {
++            update("alter table operations add column if not exists " + column);
++        }
+     }
+ 
+     /** Returns false when another request already holds the key or the order. */
+@@ -50,9 +56,21 @@ final class OperationStore {
+     }
+ 
+     /** The first final gateway outcome wins. Replays and duplicate events change nothing. */
+-    void recordOutcome(final String id, final String status, final String gatewayId, final String failureCode) {
+-        update("update operations set gateway_status = ?, gateway_id = ?, failure_code = ? where id = ? and gateway_status is null",
+-               status, gatewayId, failureCode, id);
++    void recordOutcome(final String id, final String status, final String gatewayId, final String failureCode, final Long moved) {
++        update("update operations set gateway_status = ?, gateway_id = ?, failure_code = ?, moved = ? where id = ? and gateway_status is null",
++               status, gatewayId, failureCode, moved, id);
++    }
++
++    void markTried(final String id) {
++        update("update operations set tried = true where id = ?", id);
++    }
++
++    void markReturned(final String id) {
++        update("update operations set returned = true where id = ?", id);
++    }
++
++    Operation byGatewayId(final String kind, final String gatewayId) {
++        return first("kind = ? and gateway_id = ?", kind, gatewayId);
+     }
+ 
+     Operation byId(final String id) {
+@@ -93,7 +111,8 @@ final class OperationStore {
+                 result.add(new Operation(rows.getString("id"), rows.getString("kind"), rows.getString("idempotency_key"),
+                                          rows.getString("order_id"), rows.getString("charge_id"), rows.getLong("amount"),
+                                          rows.getString("currency"), rows.getString("payment_method"),
+-                                         rows.getString("gateway_status"), rows.getString("gateway_id"), rows.getString("failure_code")));
++                                         rows.getString("gateway_status"), rows.getString("gateway_id"), rows.getString("failure_code"),
++                                         rows.getBoolean("tried"), rows.getObject("moved", Long.class), rows.getBoolean("returned")));
+             }
+             return result;
+         } catch (final SQLException e) {
+diff --git a/host/java/org/killbill/service/PaymentService.java b/host/java/org/killbill/service/PaymentService.java
+index f7c532b..3db6606 100644
+--- a/host/java/org/killbill/service/PaymentService.java
++++ b/host/java/org/killbill/service/PaymentService.java
+@@ -35,6 +35,8 @@ final class PaymentService {
+ 
+     private static final Logger log = LoggerFactory.getLogger(PaymentService.class);
+ 
++    private static final int MAX_ACCOUNT_NAME = 100;  // the engine's column for it
++
+     private final OperationStore store;
+     private final GatewayPlugin gateway;
+     private final PaymentApi payments;
+@@ -63,8 +65,7 @@ final class PaymentService {
+     Operation charge(final String key, final String orderId, final long amount, final String currency, final String paymentMethod) {
+         Operation op = store.byKey(Operation.CHARGE, key);
+         if (op == null) {
+-            final Operation created = new Operation(newId("ch", key), Operation.CHARGE, key, orderId, null, amount, currency, paymentMethod,
+-                                                    null, null, null);
++            final Operation created = new Operation(newId("ch", key), Operation.CHARGE, key, orderId, null, amount, currency, paymentMethod);
+             if (!store.insert(created) && store.byKey(Operation.CHARGE, key) == null) {
+                 throw new RequestException(409, "order_id already charged under another Idempotency-Key");
+             }
+@@ -90,12 +91,12 @@ final class PaymentService {
+                 long reserved = 0;
+                 for (final Operation other : store.refunds(chargeId)) {
+                     // An unresolved refund may still move money, so it holds its share.
+-                    reserved += FAILED.equals(status(other)) ? 0 : other.amount;
++                    reserved += FAILED.equals(status(other)) ? 0 : other.actualAmount();
+                 }
+-                if (amount > charge.amount - reserved) {
++                if (amount > charge.actualAmount() - reserved) {
+                     throw new RequestException(400, "refunds would exceed the charge amount");
+                 }
+-                op = new Operation(newId("re", key), Operation.REFUND, key, null, chargeId, amount, charge.currency, null, null, null, null);
++                op = new Operation(newId("re", key), Operation.REFUND, key, null, chargeId, amount, charge.currency, null);
+                 if (!store.insert(op)) {
+                     throw new IllegalStateException("Unable to record refund " + op.id);
+                 }
+@@ -135,6 +136,9 @@ final class PaymentService {
+     long balance() {
+         long total = 0;
+         for (final Operation op : store.all()) {
++            if (op.returned) {
++                continue;
++            }
+             for (final PaymentTransactionModelDao transaction : transactions(op)) {
+                 if (transaction.getTransactionStatus() == TransactionStatus.SUCCESS) {
+                     final long amount = Money.fromEngine(transaction.getProcessedAmount());
+@@ -146,6 +150,9 @@ final class PaymentService {
+     }
+ 
+     String status(final Operation op) {
++        if (op.returned) {
++            return FAILED;
++        }
+         String result = PENDING;
+         for (final PaymentTransactionModelDao transaction : transactions(op)) {
+             if (transaction.getTransactionStatus() == TransactionStatus.SUCCESS) {
+@@ -169,7 +176,9 @@ final class PaymentService {
+                 op = store.byOrder(reference);
+                 break;
+             case "refund.succeeded":
+-                op = store.byId(reference);
++            case "refund.failed":
++                final Operation own = store.byId(reference);
++                op = own != null ? own : startedElsewhere(object);
+                 break;
+             default:
+                 return false;
+@@ -178,12 +187,54 @@ final class PaymentService {
+             return false;
+         }
+         gateway.record(op, object);
++        if ("refund.failed".equals(event.path("type").asText())) {
++            store.markReturned(op.id);
++            return true;
++        }
+         if (PENDING.equals(status(op))) {
+             drive(op);
+         }
+         return true;
+     }
+ 
++    /** Records a refund that somebody made at the provider, not through this service. Null if the charge is not ours. */
++    private Operation startedElsewhere(final JsonNode refund) {
++        final String gatewayId = refund.path("id").asText("");
++        final Operation known = store.byGatewayId(Operation.REFUND, gatewayId);
++        if (known != null) {
++            return known;
++        }
++        final Operation charge = chargeAt(refund.path("charge").asText(""));
++        if (charge == null) {
++            return null;
++        }
++        final String key = "provider:" + gatewayId;
++        store.insert(new Operation(newId("re", key), Operation.REFUND, key, null, charge.id, refund.path("amount").asLong(), charge.currency, null));
++        return store.byKey(Operation.REFUND, key);
++    }
++
++    private Operation chargeAt(final String gatewayId) {
++        final Operation known = store.byGatewayId(Operation.CHARGE, gatewayId);
++        if (known != null) {
++            return known;
++        }
++        try {
++            // Its own event or answer may still be on the way.
++            final JsonNode charge = gatewayId.isEmpty() ? null : gateway.get("/v1/charges/" + gatewayId);
++            final Operation op = charge == null ? null : store.byOrder(charge.path("reference").asText(""));
++            if (op != null) {
++                gateway.record(op, charge);
++                drive(op);
++            }
++            return op;
++        } catch (final java.io.IOException e) {
++            throw new RequestException(503, "unable to look up the charge");
++        } catch (final InterruptedException e) {
++            Thread.currentThread().interrupt();
++            throw new RequestException(503, "unable to look up the charge");
++        }
++    }
++
+     /**
+      * Resubmits open operations after a start or an engine refusal, until none remain. The janitor handles
+      * the rest. It only knows about transactions whose events were published before a crash.
+@@ -251,7 +302,7 @@ final class PaymentService {
+                 }
+                 final Currency currency = Money.currency(charge.currency);
+                 account = accounts.createAccount(
+-                        new DefaultMutableAccountData(key, null, key, 0, currency, null, false, 0, null, null, null, null,
++                        new DefaultMutableAccountData(key, null, key.substring(0, Math.min(key.length(), MAX_ACCOUNT_NAME)), 0, currency, null, false, 0, null, null, null, null,
+                                                       null, null, null, null, null, null, null, null, null, false), context);
+             }
+             if (account.getPaymentMethodId() == null) {
