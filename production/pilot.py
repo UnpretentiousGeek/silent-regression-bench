@@ -29,7 +29,7 @@ from production.live import MODEL, SYSTEM, ready
 from production.monitor import stamp
 from production.workspace import source
 
-RUNS = {"learning": True, "no_learning": False}  # the only difference between the runs
+RUNS = {"learning": "everything", "no_learning": "code"}  # what the agent keeps, the only difference between the runs
 PATIENCE = 6 * 3600  # seconds to wait for one answer. The usage limit of the subscription ends within 5 hours
 PAUSES = (60, 600)  # before the first new try, and before each later one
 

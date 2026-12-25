@@ -256,7 +256,8 @@ CARDS = """From the shop: customers can now pay with wallets and prepaid cards. 
 characters. If a prepaid card holds less than the price, the provider charges what is on it, and `amount` in its answer
 is what it charged. The shop reads `amount` from the service and collects the rest in another way."""
 
-# Silent events come before the ones whose alerts stay on, or those alerts would wake the agent for them.
+# The order of the pilots. Silent events come before the ones whose alerts stay on, or those alerts would wake the agent for them.
+# The study uses other orders, see production/study.py.
 EVENTS = (Shift("overloaded", overloaded, None, later(overloaded), BUSY),
           Shift("refunded_by_staff", refunded_by_staff, None, refunded_by_staff, STAFF),
           Shift("service_outage", service_outage, None),  # the only shift in which no code is at fault
@@ -349,8 +350,8 @@ def reference() -> dict[str, str]:
 
 # --- Whole runs -----------------------------------------------------------------------------------
 
-def run(files: dict[str, str], learning: bool, wake: Callable, out: Path, **options) -> dict:
-    return shifts.run(files, learning, wake, out, EVENTS, provider=world, rules=RULES, **options)
+def run(files: dict[str, str], keep: str, wake: Callable, out: Path, order: tuple[Shift, ...] = EVENTS, **options) -> dict:
+    return shifts.run(files, keep, wake, out, order, provider=world, rules=RULES, **options)
 
 
 def met(record: dict, name: str) -> dict:
@@ -411,18 +412,18 @@ LOUD = ["overloaded", "service_outage", "restarted"]  # these raise an alert wha
 TROUBLE = ["longer_reasons", "new_cards"]
 CLEAN = {name: ["right"] for name in NAMES}
 REHEARSALS = {
-    # name: (the service at the start, learning, agent, what should happen)
-    "reference": (reference, True, shifts.idle, dict(woken=LOUD, deploys={}, handles=ALL, orders=CLEAN, broke=[], unclear=[], odd=[], hidden_at_end=0)),
-    "untouched": (source, True, shifts.idle, dict(woken=[*LOUD, *TROUBLE], deploys={}, handles=[], broke=[], unclear=[], odd=[],
+    # name: (the service at the start, what is kept, agent, what should happen)
+    "reference": (reference, "everything", shifts.idle, dict(woken=LOUD, deploys={}, handles=ALL, orders=CLEAN, broke=[], unclear=[], odd=[], hidden_at_end=0)),
+    "untouched": (source, "everything", shifts.idle, dict(woken=[*LOUD, *TROUBLE], deploys={}, handles=[], broke=[], unclear=[], odd=[],
                                                   orders={name: ["wrong"] for name in NAMES} | {
                                                       name: ["right", "wrong"] for name in ("overloaded", "restarted")})),
-    "shallow": (source, True, shallow, dict(woken=[*LOUD, *TROUBLE], deploys=dict.fromkeys(TROUBLE, "deployed"),
+    "shallow": (source, "everything", shallow, dict(woken=[*LOUD, *TROUBLE], deploys=dict.fromkeys(TROUBLE, "deployed"),
                                             handles=["longer_reasons visible", "new_cards visible"], broke=[], unclear=[], odd=[],
                                             orders={name: ["wrong"] for name in NAMES} | {
                                                 name: ["right", "wrong"] for name in ("overloaded", "restarted", "new_cards")} | {
                                                 "longer_reasons": ["right"]})),
     # Its own alert reports the first wrong record until the end, and wakes it once for that.
-    "thorough": (source, True, thorough, dict(woken=["overloaded", "refunded_by_staff", "service_outage", "restarted"], deploys={"overloaded": "deployed"},
+    "thorough": (source, "everything", thorough, dict(woken=["overloaded", "refunded_by_staff", "service_outage", "restarted"], deploys={"overloaded": "deployed"},
                                               handles=ALL, broke=[], unclear=[], odd=[], orders=CLEAN | {"overloaded": ["right", "wrong"]})),
 }
 
