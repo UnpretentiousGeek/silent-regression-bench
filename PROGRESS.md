@@ -45,7 +45,10 @@ alert fires, and fixes the system without a person. It replaces the two single t
 - **Events.** [Six events from outside](results/events.md) now replace the planted bugs. The starting service gets every
   one wrong, and an [improved service](production/all_events.patch) handles all six and passes every earlier check. Whole
   runs work with four scripted agents.
-- **Next.** A second pilot with the events, one run with learning and one without. No further model run is approved.
+- **Second pilot.** [Done](results/pilot_2.md) with Opus 5.5. Both agents fixed every problem they were woken for and broke nothing.
+  With learning no damage was hidden at the end. Without it, five wrong orders had no alert on.
+- **New question.** The [plan](PLAN.md#the-question) now asks about hidden damage, not whether learning helps in general.
+- **Next.** Plan the study for the paper. No further model run is approved.
 
 An earlier local
 version used Kill Bill 0.24.22 and is not part of this plan.

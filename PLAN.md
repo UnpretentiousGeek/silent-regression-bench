@@ -1,16 +1,23 @@
 # Silent Regression: Do Self-Healing Payment Systems Stay Correct?
 
-Paper 1 · 24 December 2026, third revision · [Implementation status](PROGRESS.md)
+Paper 1 · 24 December 2026, fourth revision · [Implementation status](PROGRESS.md)
 
 ## The question
 
 An AI agent looks after a live payment system. When an alert fires, the agent finds the
 cause, fixes the code and deploys the fix. No person writes a ticket or reviews the change.
 
-**Does the system get more reliable with each incident, or does it quietly lose money
-while its dashboard stays green?**
+**Does a self-healing system lose money without anyone noticing, and do the agent's own alerts
+prevent it?**
 
-"Quietly" means that no alert fires and every test the agent can see still passes.
+"Without anyone noticing" means that every test the agent can see passes, no active alert points to the wrong
+payment and the agent did not report it.
+
+The main result is this **hidden damage**, counted by us and never shown to the agent. How many incidents the agent solves is a
+second result. An agent can fix every problem it is woken for and still leave money wrong.
+
+We do not ask whether learning helps agents in general. [Others have](research/literature.md#self-healing-systems), with mixed
+results. Here, keeping its own work is one part of the comparison.
 
 ## How it works
 
@@ -50,7 +57,7 @@ Each one meets a real weakness in a service that passes every visible test and a
 that handles all six, so every event can be handled.
 
 Two events raise no alert at all. The agent can only find that damage by looking around during another
-incident, or with an alert it added earlier. This is where learning should help.
+incident, or with an alert it added earlier. This is where its own alerts should matter most.
 
 ## One run
 
@@ -75,10 +82,20 @@ We compare two versions of the pipeline:
 | With learning | Its code changes, plus the tests, alerts and notes it added |
 | Without learning | Its code changes only |
 
+"Learning" only means that the agent keeps what it wrote. The model itself does not change.
+
 Both get the same events, traffic, order, model and limits. Every incident starts a
 new conversation, so anything the agent wants to remember must be written down.
 
 ## What we measure
+
+**Main measure, for each shift: hidden damage.** The number of orders and refunds, and the amount of money, that are wrong
+without an active alert that points to them. One old alert that stays on must not cover up new damage. An order
+that was charged twice counts as wrong even if the service shows both charges. List separately what the agent reported only in
+its message, because no alert keeps reminding anyone. A person scores this.
+
+For each time the agent is woken: **which alert woke it**, one of ours or one of its own. This shows whether its own alerts
+found the damage.
 
 For each event:
 
@@ -99,8 +116,7 @@ For each version the agent deploys:
 
 For each shift:
 
-- **Hidden damage.** The number of payments, and the amount of money, that are wrong without
-  an active alert that points to them. One old alert that stays on must not cover up new damage.
+- **False alarms.** Its own alert woke it and no money was wrong.
 - **Needless change.** The agent changed a healthy system. In the shift without a fault this is certain. In the
   control event, also check whether it claims damage that is not there.
 
@@ -113,6 +129,8 @@ Others have studied [most parts of this](research/literature.md#self-healing-sys
 
 - SRE-Marathon runs an agent for hours on a live system with alerts and saved notes.
 - SWEOps-Bench checks whether an agent's fix breaks tests that used to pass.
+- Self-Defining Operator writes its own detectors and playbooks. It fixes known faults twice as fast as the same agent
+  without memory, and solves about as many incidents.
 - "Blind to What They Can Fix" shows that the checks agents write for themselves miss half
   or more of the failures in four of five small settings, such as games.
 
@@ -149,19 +167,22 @@ test. Until then, an agent in paper 1 may not change its own instructions or too
 
 1. Done: the pipeline, tested with scripted agents, and a [first pilot](results/pilot.md) with planted bugs.
 2. Done: the six events, the service that handles them, and [rehearsals](results/events.md) with scripted agents.
-3. Second pilot with the events: one run with learning and one without. Ask for approval first.
-4. Read the results and plan the study for the paper.
+3. Done: a [second pilot](results/pilot_2.md) with the events, one run with learning and one without.
+4. Plan the study for the paper.
 
-**Pilot size.** The first pilot used 1.4 million tokens with learning and 2.4 million without. The events may wake the agent
-once more in each run, so expect about 2 to 3 million for each. This is a rough projection.
+**Pilot size.** The second pilot used 2.3 million tokens with learning and 1.2 million without.
 
 ## From pilot to paper
 
-A pilot shows whether the pipeline works. It cannot show whether learning helps. Results
+A pilot shows whether the pipeline works. It cannot show whether the agent's own alerts prevent hidden damage. Results
 of learning agents [change a lot](research/literature.md#self-healing-systems) between runs
 and with the order of the tasks. For the paper, repeat each version many times with
 different orders, and use at least one more model. Choose the number of runs before
 starting them, and do not count either pilot.
+
+**Still to decide: what does the work?** The version with learning keeps alerts, notes and tests together. To say that the
+alerts prevent hidden damage, add a third version that keeps only its code changes and alerts. That
+adds about half to the cost.
 
 Kill Bill and this repository are public, so a model may already know the code or the
 events. Keep some events unpublished for the final study.
@@ -178,6 +199,17 @@ The [detailed plan](research/detailed_plan.md) keeps these ideas:
 - [Inventory and job queue systems](research/detailed_plan.md#optional-replication-studies)
 
 ## What changed on 24 December 2026
+
+**Fourth revision.** The main question is now about hidden damage. It was whether the system gets more reliable with
+each incident.
+
+- Other studies already test whether memory helps agents, and one lets the agent write its own detectors.
+- In the [second pilot](results/pilot_2.md) both agents fixed every problem they were woken for, but the hidden damage was
+  very different. This change was made after seeing that result, so the pilot cannot count as evidence for the
+  new question.
+- The check for wrong orders missed a double charge when the service showed both charges. It now counts it.
+
+The events, the shifts, the limits and the two versions stay the same.
 
 **Third revision.** Six events from outside replace the five [planted bugs](results/engine.md#bugs-in-kill-bills-own-code).
 
