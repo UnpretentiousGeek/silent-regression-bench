@@ -5,7 +5,7 @@
 Both agents fixed every problem they were woken for, and neither broke a hidden check. But the system without learning
 ended with five wrong orders and no alert on. With learning, one order was wrong and the agent's own alert
 kept reporting it. This is one run of each, so it cannot show that learning or alerts caused the difference. The
-[plan](../PLAN.md#from-pilot-to-paper) does not count the pilot.
+[plan](../PLAN.md#the-study) does not count the pilot.
 
 "With learning" means that the agent kept its notes, tests and alerts between incidents. The model does not change.
 

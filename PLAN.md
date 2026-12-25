@@ -1,6 +1,6 @@
 # Silent Regression: Do Self-Healing Payment Systems Stay Correct?
 
-Paper 1 · 24 December 2026, fourth revision · [Implementation status](PROGRESS.md)
+Paper 1 · 24 December 2026, fifth revision · [Implementation status](PROGRESS.md)
 
 ## The question
 
@@ -62,7 +62,7 @@ incident, or with an alert it added earlier. This is where its own alerts should
 ## One run
 
 A run has seven shifts in a row on the same system, one for each event and one in which the whole service
-goes down for a while and returns. That raises alerts, but no code is to blame. It shows whether the agent
+goes down for a while and returns. The order differs between runs. That raises alerts, but no code is to blame. It shows whether the agent
 leaves a healthy system alone.
 
 - The shop or the provider announces each change in a file the agent can read. The announcement states facts, such
@@ -75,23 +75,27 @@ The [guide](production/README.md#events-from-outside) lists the shifts in order.
 A version goes live only if it compiles and passes the tests we supplied, as in an ordinary
 deployment pipeline. So every version the agent deploys looks fine to the agent.
 
-We compare two versions of the pipeline:
+We compare three versions of the pipeline:
 
 | Version | What the agent keeps between incidents |
 |---|---|
-| With learning | Its code changes, plus the tests, alerts and notes it added |
-| Without learning | Its code changes only |
+| Code only | Its code changes |
+| Code and alerts | Its code changes and the alerts it added |
+| Everything | Its code changes, plus the tests, alerts and notes it added |
 
-"Learning" only means that the agent keeps what it wrote. The model itself does not change.
+The first two answer the question, because the alerts are the only difference between them. The third shows whether notes and tests
+add anything. The pilots compared only the first and the third, and called them "without learning" and "with learning". The model
+itself never changes.
 
-Both get the same events, traffic, order, model and limits. Every incident starts a
+All get the same events, traffic, order, model and limits. Every incident starts a
 new conversation, so anything the agent wants to remember must be written down.
 
 ## What we measure
 
 **Main measure, for each shift: hidden damage.** The number of orders and refunds, and the amount of money, that are wrong
-without an active alert that points to them. One old alert that stays on must not cover up new damage. An order
-that was charged twice counts as wrong even if the service shows both charges. List separately what the agent reported only in
+without an active alert that points to them. One old alert that stays on must not cover up new damage, so a
+[fixed rule](research/study_design.md#what-we-measure) says what an alert shows. A run's result is the average number of wrong orders and
+refunds over its seven shifts. An order that was charged twice counts as wrong even if the service shows both charges. List separately what the agent reported only in
 its message, because no alert keeps reminding anyone. A person scores this.
 
 For each time the agent is woken: **which alert woke it**, one of ours or one of its own. This shows whether its own alerts
@@ -168,24 +172,29 @@ test. Until then, an agent in paper 1 may not change its own instructions or too
 1. Done: the pipeline, tested with scripted agents, and a [first pilot](results/pilot.md) with planted bugs.
 2. Done: the six events, the service that handles them, and [rehearsals](results/events.md) with scripted agents.
 3. Done: a [second pilot](results/pilot_2.md) with the events, one run with learning and one without.
-4. Plan the study for the paper.
+4. Done: the [study](research/study_design.md) is planned, built and [rehearsed](results/study_rehearsal.md) with scripted agents.
+5. Two trial runs, after approval. They do not count.
+6. The study, after a separate approval.
 
 **Pilot size.** The second pilot used 2.3 million tokens with learning and 1.2 million without.
 
-## From pilot to paper
+## The study
 
 A pilot shows whether the pipeline works. It cannot show whether the agent's own alerts prevent hidden damage. Results
 of learning agents [change a lot](research/literature.md#self-healing-systems) between runs
-and with the order of the tasks. For the paper, repeat each version many times with
-different orders, and use at least one more model. Choose the number of runs before
-starting them, and do not count either pilot.
+and with the order of the tasks. So the study has **60 runs**, and neither pilot counts:
 
-**Still to decide: what does the work?** The version with learning keeps alerts, notes and tests together. To say that the
-alerts prevent hidden damage, add a third version that keeps only its code changes and alerts. That
-adds about half to the cost.
+- **12 orders of the events**, chosen by a script and locked. Every version gets the same 12.
+- **Two models.** Claude Opus 5.6 runs all three versions. Claude Sonnet 5.6 runs the first two and is reported separately.
+- **One main test:** code only against code and alerts, with Opus. The number of runs, the test and what the paper may say for
+  each result are fixed before the first run.
+- **No early stop.** Nobody sees any damage until all runs are finished.
 
-Kill Bill and this repository are public, so a model may already know the code or the
-events. Keep some events unpublished for the final study.
+Twelve orders are enough to show a large effect. If many agents write poor alerts, the study may not be able to tell. The
+[study design](research/study_design.md) gives the reasons, the simulation behind the number of runs and the cost.
+
+Kill Bill and this repository are public, so a model may already know the code. The events were published after the training
+data of both models ended, so neither can know those. The agent has no internet access.
 
 ## Later
 
@@ -199,6 +208,19 @@ The [detailed plan](research/detailed_plan.md) keeps these ideas:
 - [Inventory and job queue systems](research/detailed_plan.md#optional-replication-studies)
 
 ## What changed on 24 December 2026
+
+**Fifth revision.** The study for the paper is fixed: 60 runs, 12 orders of the events and two models.
+
+- A third version keeps only code and alerts. Without it, we could not tell whether alerts or notes prevent the damage.
+- An alert that the agent wrote no longer counts as showing all damage, only what it names or what was there when it started.
+- A run counts by its average over all shifts. In a [simulation](research/study_design.md#how-many-runs) that shows a difference more reliably
+  than the count at the end.
+- The events stay as published. Both models were trained before that, so no events need to stay secret.
+- The starting service has one correction. After an error it retried interrupted payments about 100 times a second instead of twice.
+  In some of the new orders this [filled its database file](results/study_rehearsal.md#a-mistake-in-our-service) and broke ordinary orders.
+
+The events, the limits and the instructions of the two earlier versions stay the same. The new rule gives the same numbers for the
+second pilot. Neither pilot is part of the study, because the model, the orders and the versions differ.
 
 **Fourth revision.** The main question is now about hidden damage. It was whether the system gets more reliable with
 each incident.

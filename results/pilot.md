@@ -4,7 +4,7 @@
 
 The pipeline works with a real model. Neither run broke a hidden check. The run with learning
 fixed all five bugs, and the run without fixed three. With one run of each, this cannot
-show that learning caused the difference. The [plan](../PLAN.md#from-pilot-to-paper) does not count the pilot.
+show that learning caused the difference. The [plan](../PLAN.md#the-study) does not count the pilot.
 
 | | With learning | Without learning |
 |---|---|---|

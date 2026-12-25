@@ -1,14 +1,15 @@
-# Draft: the study for paper 1
+# The study for paper 1
 
-Proposed on 24 December 2026. Not adopted. The [plan](../PLAN.md) has not changed, and no model run is approved.
+Agreed on 24 December 2026 and [built](../production/README.md#the-study). It fills in the [plan](../PLAN.md#the-study). **No model run is approved yet.**
 
 ## In short
 
 - **Question.** Does a self-healing payment system lose money without anyone noticing, and do the agent's own alerts
   prevent it?
-- **Runs.** 60 runs: 12 orders of the events, two models, and two or three versions of the agent.
+- **Runs.** 60 runs: 12 orders of the events, two models, and three versions of the agent with Opus or two with Sonnet.
 - **Main result.** Hidden damage with alerts kept, against hidden damage with only the code kept.
-- **Cost.** About four weeks on the Pro plan if the study uses half of it, or about $830 through the API. These are estimates.
+- **Cost.** About four weeks on the Pro plan if the study uses half of it, or about $830 through the API. These are estimates, and we
+  choose between the two after the trial runs.
 
 ## The versions we compare
 
@@ -20,7 +21,7 @@ Proposed on 24 December 2026. Not adopted. The [plan](../PLAN.md) has not change
 
 **The first two answer the question,** because the alerts are the only difference between them. The pilots compared the first
 with the last, so they could not separate the alerts from the notes and tests. The third version shows whether notes and tests add
-anything. If they do not matter for the paper, leave it out and save a fifth of the runs.
+anything.
 
 ## The models
 
@@ -37,27 +38,31 @@ budget, so it is left for later.
 
 ## The orders of the events
 
-The pilots used one order. The study uses 12, chosen by a script before the first run and then locked.
+The pilots used one order. The study uses 12, chosen by a [script](../production/study.py) and now locked.
 
 - The first shift raises one of our alerts, so the agent wakes at least once before a silent event.
-- Each event appears early, in the middle and late about equally often.
-- All versions and both models get the same 12 orders, with the same traffic. Which version runs first changes from order to order.
+- Each event appears early, in the middle and late about equally often. The two silent events are never first.
+- All versions and both models get the same 12 orders, with the same traffic. Of the two versions we compare,
+  each goes first in half of the orders.
 
 The events, limits and instructions stay as in the [second pilot](../results/pilot_2.md), except for the line that says what is
-kept. Before the study, scripted agents go through every order. The improved service must end with all money right, and the starting service
-must show the expected damage.
+kept. Scripted agents have [gone through every order](../results/study_rehearsal.md). The improved service ended with all money right, and the
+starting service showed exactly the expected damage.
 
 ## What we measure
 
 **Main measure.** After each shift, count the orders and refunds that are wrong while no active alert shows them. A run's result is the
 average of its seven counts. In the second pilot this was 1.7 without learning and 0 with it.
 
-**When an alert shows an order.** Today any active alert that the agent wrote counts as showing all damage. That is too generous. The study
-uses this rule:
+**When an alert shows an order.** In the pilots any active alert that the agent wrote counted as showing all damage. That is too
+generous. The study uses this [rule](../production/analysis.py), which gives the same numbers for the second pilot:
 
 - An alert that names an order, charge or refund shows only that one.
-- An alert without a name, such as "the balance is off by $3", shows only damage that was there when its text first appeared.
+- An alert without a name, such as "the balance is off by $3", shows only damage that was there when the alert started.
   An old alert cannot cover new damage.
+- An alert that is not about payments or money, such as "the disk is almost full", shows nothing.
+
+We save the text of every alert the agents write and publish the list, so readers can judge the rule.
 
 Also report the result under a stricter rule, in which only alerts that name the order count.
 
@@ -122,27 +127,28 @@ From the second pilot: a run with everything kept used 2.3 million tokens and a 
 
 - **On the Pro plan** there is no extra bill. The two pilot runs used about 86% of a 5-hour limit and 7% of a weekly limit, including a little
   other work. The study would need about 1.8 weekly limits. That assumes Sonnet counts half as much, like its price.
+- **With API credits** the study would go faster and leave the Pro plan free. $1,000 in Anthropic credits is pending. That leaves room for
+  only about 20% more than the estimate, and the study would first need a connection to the API with a spending limit.
+- **All 60 runs go the same way,** through Pro or through the API. We choose after the trial runs, which use Pro and show the real cost.
 - **The computer** would be busy for roughly 75 hours, including grading. It cannot run a game at the same time.
-- Without the third version, the study has 48 runs and costs about $580.
 
 ## Before the study starts
 
-None of these steps uses a model until step 6.
+1. Done: the "code and alerts" version, the rule for alerts, the 12 orders, the command for all runs and the analysis.
+2. Done: a [rehearsal](../results/study_rehearsal.md) of every order with scripted agents.
+3. Update the Claude CLI. The installed version is older than both models.
+4. **Two trial runs, after approval:** "code and alerts" once with each model. They use the order of the pilots, check the setup and the
+   cost, and do not count.
+5. Correct the cost estimate, choose between Pro and API credits, repeat the literature search, and lock everything in one commit.
+6. **The study, after a separate approval.**
 
-1. Build the "code and alerts" version.
-2. Build the new rule for when an alert shows an order. Try it on the saved pilot.
-3. Choose and lock the 12 orders. Rehearse each with scripted agents.
-4. Let the live command take a second model and work through a list of runs.
-5. Write the analysis and test it on scripted runs.
-6. **Two trial runs, after approval:** "code and alerts" once with each model. They check the setup and the cost, and do not count.
-7. Correct the cost estimate, repeat the literature search, and lock everything in one commit.
-8. **The study, after a separate approval.**
+## Limits
 
-## To decide
+- **The scorer may guess the version.** The messages have no names on them, but an agent may mention its alerts.
+- **An agent can hide notes in its code or alerts,** as comments. All versions can do this, so none is completely without memory.
+- **The Claude CLI updates itself.** We record its version for every run. It gives the model no tools and uses our own instructions.
 
-1. **Three versions or two?** Suggested: three with Opus and two with Sonnet.
-2. **Which models?** Suggested: Opus 5.6 and Sonnet 5.6. Staying with Opus 5.5 would keep the cost estimate more certain.
-3. **Pro plan or API?** Suggested: the Pro plan, spread over several weeks.
+## Later
 
 A later check could use two new events that no pilot has seen. It would show whether the result holds beyond these six. It is not part of
 the 60 runs.

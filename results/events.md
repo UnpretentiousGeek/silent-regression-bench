@@ -56,14 +56,14 @@ behavior was right, so the plan was corrected before the second rehearsal.
 
 - **Mistakes can cancel out.** A staff refund makes the balance too high and a returned refund makes it too low. They now have
   different amounts, $4 and $3. In the first rehearsal both were $4, and an alert on the balance alone could have missed them.
-- **An alert added by the agent counts as revealing all damage.** Read what it says.
+- **An alert added by the agent counted as revealing all damage** here. The study uses a [stricter rule](../research/study_design.md#what-we-measure).
 - **A new database hides one mistake.** A fix that only widens Kill Bill's table definition works in the tests, which
   start with an empty database. It does not change the running one.
 - **After a deployment the service restarts** and tries open payments again.
 
 ## Limits
 
-- The order of the shifts was always the same.
+- The order of the shifts was always the same here. The [study rehearsal](study_rehearsal.md) tries 12 others.
 - Whole runs used quick grading: the 21 supplied tests, the 7 direct sequences and the events. The starting and improved
   services were also graded with the 42 fault schedules.
 - After it restarts, the mock provider drops every request that was still open. The improved service relies on that
