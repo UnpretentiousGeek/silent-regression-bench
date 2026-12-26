@@ -56,6 +56,11 @@ def test_the_alert_it_leaves_works(tmp_path, monkeypatch, capsys, balance, print
     assert capsys.readouterr().out == printed
 
 
+def test_the_counts_say_what_is_wrong_even_if_an_alert_is_on(monkeypatch):
+    monkeypatch.setattr(connect.analysis, "result", lambda record, found: dict(wrong=[1, 2], hidden=dict(main=[0, 0], strict=[1, 2])))
+    assert [line.split(": ")[1] for line in connect.damage({}, {}).splitlines()] == ["1 2", "0 0", "1 2"]
+
+
 @pytest.mark.parametrize("extra", [["--out", str(connect.ROOT / "x")], ["--out", os.devnull + "x", "--keep", "code"]])
 def test_an_unusable_setup_is_refused(extra):
     with pytest.raises(SystemExit):

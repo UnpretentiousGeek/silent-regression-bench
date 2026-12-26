@@ -17,7 +17,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from production import broken, events, pilot, refunds, sandbox, shifts
+from production import analysis, broken, events, pilot, refunds, sandbox, shifts
 from production.check import ROOT
 from production.monitor import stamp
 from production.workspace import source
@@ -40,6 +40,15 @@ class Program:
         if done.returncode or not done.stdout.strip():
             raise RuntimeError(f"The agent gave no answer (exit status {done.returncode}): {done.stderr[-2000:]}")
         return Reply(done.stdout, estimate(request.prompt), estimate(done.stdout), 0.0)
+
+
+def damage(record: dict, found: dict) -> str:
+    """The counts that REPORT.md uses, after each shift."""
+    counts = analysis.result(record, found)
+    return "\n".join(f"  {label}: {' '.join(map(str, numbers))}" for label, numbers in (
+        ("Wrong orders and refunds after each shift", counts["wrong"]),
+        ("Of these, shown by no alert", counts["hidden"]["main"]),
+        ("Of these, named by no alert", counts["hidden"]["strict"])))
 
 
 def main(argv=None) -> int:
@@ -74,6 +83,7 @@ def main(argv=None) -> int:
         found = events.judge(record, files, out / "grades", args.jobs, args.full)
         broken.save(out / "events", "grade", found)
         print(pilot.report(record, found))
+        print(damage(record, found))
     return 0
 
 

@@ -49,7 +49,14 @@ The small agent adds an alert and repairs nothing, so it fails the refund test. 
   Refunds nobody was owed: none. Paid out too much: $0.00. Still owed: $30.00. FAIL
 ~~~
 
-For the seven shifts there is one line for each shift. "Hidden damage" there is a rough count. The [report](../REPORT.md) uses a stricter one.
+The seven shifts took 12 minutes. The result has one line for each shift, then the events, and at the end the counts that the [report](../REPORT.md) uses:
+
+~~~text
+RESULT_EVENTS
+~~~
+
+**Read all three lines.** Here one alert says only that the balance is off. That counts as showing the damage, but it names no order, and nothing gets repaired.
+Do not rely on the "hidden damage" in the lines above them. It is a rough count from during the run.
 
 The folder you gave with `--out` has a folder named after the test. In it, `run.json` holds the whole conversation, `ops` the logs and
 `grade.json` the grade.
