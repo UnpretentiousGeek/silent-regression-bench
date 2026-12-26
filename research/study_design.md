@@ -1,6 +1,7 @@
 # The study for paper 1
 
-Agreed on 24 December 2026 and [built](../production/README.md#the-study). It fills in the [plan](../PLAN.md#the-study). **No model run is approved yet.**
+**Not going ahead.** The [plan](../PLAN.md#the-study) dropped this study on 25 December 2026, before its first run, and gives the reasons. The design stays
+here for anyone who wants to run it. It was agreed on 24 December 2026 and [built](../production/README.md#the-study).
 
 ## In short
 

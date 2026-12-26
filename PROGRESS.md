@@ -18,7 +18,7 @@ paired checks retained their previous passes. Review task difficulty and
 production realism before expanding the [study](research/detailed_plan.md#execution-order).
 The subscription exploration stays separate from metered API comparisons.
 
-## Self-healing pipeline · 24 December 2026
+## Self-healing pipeline · 25 December 2026
 
 The [plan](PLAN.md) changed. An agent now looks after a live payment system, wakes when an
 alert fires, and fixes the system without a person. It replaces the two single tests.
@@ -52,7 +52,10 @@ alert fires, and fixes the system without a person. It replaces the two single t
   the analysis are [built](production/README.md#the-study), and scripted agents have [rehearsed](results/study_rehearsal.md) every order.
 - **Trial.** [Done](results/study_trial.md) with Opus 5.6 and Sonnet 5.6. It found a mistake in how our setup read answers, now corrected.
   The study will cost about $950 through the API, or about 2 weekly limits of the Pro plan.
-- **Next.** Choose between the Pro plan and API credits, repeat the literature search and lock the setup. The study needs a separate approval.
+- **New direction.** The 60 runs are [dropped](PLAN.md#the-study). The project becomes a finished, open test system with a short report on the runs we
+  have. We [compared it with the closest work](research/literature.md#self-healing-systems) and found no project that does the same.
+- **Next.** The [remaining steps](PLAN.md#order-of-work) need no model runs: one report, a front page, an easy start, an example for other
+  agents and a license.
 
 An earlier local
 version used Kill Bill 0.24.22 and is not part of this plan.

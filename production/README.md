@@ -193,8 +193,8 @@ python -m production.pilot grade --out DIR             # grade finished runs aga
 
 ### The study
 
-[`study.py`](study.py) runs the [study](../research/study_design.md). It needs approval, and the setup is the same as for the
-[pilots](#with-a-real-model).
+**The project [no longer plans to run this](../PLAN.md#the-study).** [`study.py`](study.py) can still run the [study](../research/study_design.md) with 60 runs. It needs
+approval, and the setup is the same as for the [pilots](#with-a-real-model).
 
 ```bash
 python -m production.study plan                                 # list the 60 runs

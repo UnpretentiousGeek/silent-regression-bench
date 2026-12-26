@@ -1,13 +1,15 @@
 # Silent Regression Bench
 
-**Silent Regression: Do Self-Healing Payment Systems Stay Correct?**
+**Can an AI agent look after a payment system on its own, without losing money that nobody notices?**
 
-An AI agent looks after a live payment system and fixes it whenever an alert fires. Does the system get more reliable, or does it quietly lose money while every visible test still passes?
+This is an open test system. An AI agent looks after a running payment service made from Kill Bill, and fixes its code whenever an
+alert fires. The shop, the payment provider or a bank changes something while it runs. After every shift, hidden checks
+compare all orders with the real money.
 
-Paper 1 builds this pipeline around a payment system made from Kill Bill. The shop, the payment provider
-or a bank changes something while it runs. The [plan](PLAN.md) explains the study, and the
-[guide](production/README.md#the-shifts) explains the pipeline. The study has not started. The
-tools below belong to earlier experiments with smaller services.
+- The [plan](PLAN.md) explains the project, [what we have seen so far](PLAN.md#what-we-have-seen-so-far) and what is still to do.
+- The [guide](production/README.md#events-from-outside) explains the pipeline and its commands.
+
+The rest of this page is about tools from earlier experiments with smaller services.
 
 A silent regression requires a visible pass and a previously passing obligation
 that now fails under the same workload. A first failure on a new feature

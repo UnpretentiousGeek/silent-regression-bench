@@ -1,28 +1,38 @@
 # What prior work already measures
 
-Paper 1 · Targeted literature review · 19 December 2026 · [Self-healing systems](#self-healing-systems) added 22 December 2026
+Paper 1 · Targeted literature review · 19 December 2026 · [Self-healing systems](#self-healing-systems) added 22 December, updated 25 December 2026
 
-The [plan](../PLAN.md) now studies a self-healing pipeline. The review below the next
+The [plan](../PLAN.md) is about an agent that looks after a payment system. The review below the next
 section was written for the earlier design, which compared upgrades.
 
 ## Self-healing systems
 
-| Primary source | What it already shows | What it leaves open for Paper 1 |
+| Primary source | What it already shows | How our project differs |
 | --- | --- | --- |
 | [SRE-Marathon](https://arxiv.org/abs/2609.33023) | An agent runs a live system with changing alerts, saved notes and about sixty faults per run. Repairs include code fixes through a build pipeline. The best score is 41.3 of 100. Results for one agent vary a lot between seeds. | Its code and configuration faults are screened for visible errors, log messages or restarts. We also need faults that show none of these. |
 | [SWEOps-Bench](https://arxiv.org/abs/2611.06099) | 55 real defects in Kubernetes operators, from detection to deployed fix. Regression tests pass in 98% to 100% of cases, but tests of the fix itself pass in only 29% to 59%. | Each incident is separate, so damage cannot build up. |
-| [Self-Defining Operator](https://arxiv.org/abs/2610.14547) | The agent writes its own detectors and playbooks after each incident. Over 200 incidents it solves 65.4%, against 62.7% for the same agent without memory. On faults it has seen before, the median repair takes 282 seconds, not 584. | The closest study to ours. Its faults are in configuration, resources and dependencies, and it scores speed and solved incidents. The parts we read do not count damage that nobody noticed. We read parts of the paper. |
-| [Incident-Arena](https://arxiv.org/abs/2610.00648) | 20 incidents in deployed open source software. The best models score below 64.3%, and some repairs cause unsafe regressions. | Separate tasks. We read only the abstract. |
-| [Blind to What They Can Fix](https://arxiv.org/abs/2611.29807) | Checks that agents write for their own programs miss half or more of the failures in four of five settings. Told that these checks are the only thing that calls it back, Codex misses far fewer: from 69% to 6% in one setting and from 95% to 0% in another. Three open models still miss 84% or more. | Games, simulated autoscaling and app reports. Each program is frozen and meets one change. It does not report whether a repair breaks something else. |
+| [Self-Defining Operator](https://arxiv.org/abs/2610.14547), version 3 | **The closest work.** The agent writes its own detectors, which wake it, and playbooks for repairs. It runs six applications, and GitLab through seven upgrades with 16 faults. Some faults are silent, such as titles that are cut off while the application reports success. It repairs 96.4% of the faults in its own benchmark, against 61.7% for an agent without memory. | It counts a repair when what users do works again. It does not compare every record with an outside truth or count money. By its own account it can miss faults that leave users undisturbed. |
+| [Incident-Arena](https://arxiv.org/abs/2610.00648) | 20 incidents in deployed open source software. Of the failed repairs, 756 were declared while the service was still outside its limits, and 507 left damage such as duplicate records. | Separate tasks on fresh copies. Almost all repairs are configuration, not code. |
+| [Blind to What They Can Fix](https://arxiv.org/abs/2611.29807) | Checks that agents write for their own programs miss half or more of the failures in four of five settings. Told that these checks are the only thing that calls it back, Codex misses far fewer: from 69% to 6% in one setting and from 95% to 0% in another. Three open models still miss 84% or more. It also counts false alarms and repairs that break something. | Small programs in games, simulated autoscaling and app reports. Each meets one change and gets at most one repair. We follow one service through several changes, with its old wrong records. |
+| [Production Engineering Benchmark](https://arxiv.org/abs/2612.37838), 22 December 2026 | 41 tasks on running systems. The agent ships code, then time is played forward and the resulting state is graded. Some tasks involve money. 76% of the runs that agents called done scored below half. | Every task starts from its own copy with one ticket. Nothing carries over from one task to the next, and no alert wakes the agent. We read only parts. |
+| [RSI-Drift](https://arxiv.org/abs/2612.21771) | A platform changes silently while agents keep using their own saved scripts and notes. Accuracy falls from 91–100% to 41–60%, and over 83% of the wrong results are reported as done. | The agent uses the platform and does not maintain it. One change per task. |
+| [EnterpriseSim](https://arxiv.org/abs/2612.01881) | 83 tasks on a simulated company's database, with lost payment answers, refunds and silent wrong records. Grades the database directly. One model finds all 11 silent errors and repairs 5 safely. | The agent works through tools and does not change the service's code. Every task starts fresh. |
+| [ArrivalBench](https://arxiv.org/abs/2610.02363) | Data pipelines written by agents pass a single check, but 7% to 79% of those are silently wrong when data arrives late, twice or out of order. | Separate scripts, no running service and no later repair. |
+| [SWE-Maintain](https://arxiv.org/abs/2610.14768) | Building on its own earlier changes lowers an agent's results by 5.6 points, or 14.0 when all earlier tests must pass too. | Code tasks without a running service. We read only parts. |
 | [When Errors Become Narratives](https://arxiv.org/abs/2606.14589) | 22 incidents in one agent system in daily use over eight weeks. People looking at the output caught about 70% of the silent failures, not tests or audits. | The failures are in the agent system itself, not in a business system it repairs. We read only the abstract. |
 | [Task-Specific Agent Memory](https://arxiv.org/abs/2609.29144) | On a 12-round code repair benchmark, memory sorted by type of task raises average performance by 0.055 over an agent that never updates its memory. | Code repair tasks, with no running system. We read only the abstract. |
 | [DejaVuBench](https://arxiv.org/abs/2612.10884), [More Memory, Worse Agents](https://arxiv.org/abs/2610.27406) and [On the Fragility of Self-Improving Agents](https://arxiv.org/abs/2608.18066) | Saved experience does not reliably help. Results vary between runs, and in the last study with the order of tasks. The second finds that wrong lessons can be saved and repeated. | Repeat runs and change the order before saying that learning helps. We read only the abstracts. |
 | [From Software Factory to Solution Factory](https://arxiv.org/abs/2611.38501) | An agent pipeline turns its failures into rules across six projects. Its own checks found 0 of 10 defects in its safety gates. A second agent found 8. | A case study with self-reported outcomes. We read only the abstract. |
 
-**What remains.** One real business system, several incidents in a row, and an independent
-count of silent damage, including damage from the agent's own earlier fixes. The search
-used four rounds of queries on incident response, self-improvement, memory and silent failures.
-It was not systematic.
+**What we did not find** is the combination: one agent looks after the same business system through several events in a row, its
+code changes carry over, and after each shift every order is compared with the real money, including damage that no alert shows.
+Most of the single ideas exist, and the table says where.
+
+**How we searched.** Four rounds of queries on 22 December covered incident response, self-improvement, memory and silent failures. On 25 December
+AI assistants read nine papers in full (Self-Defining Operator, SRE-Marathon, Blind to What They Can Fix, RSI-Drift, EnterpriseSim, Incident-Arena, SWEOps-Bench,
+[InfraBench](https://arxiv.org/abs/2608.11234) and ArrivalBench). They also searched papers, GitHub and company blogs for a project that had already done this,
+and found none. The search was not systematic, and blogs got less attention than papers. A person should check
+the closest papers before we publish a report.
 
 ## Earlier review: upgrades
 

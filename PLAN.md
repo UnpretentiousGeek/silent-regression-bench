@@ -1,23 +1,31 @@
-# Silent Regression: Do Self-Healing Payment Systems Stay Correct?
+# Silent Regression Bench: Can an AI Agent Look After a Payment System?
 
-Paper 1 · 25 December 2026, fifth revision · [Implementation status](PROGRESS.md)
+25 December 2026, sixth revision, **draft** · [Implementation status](PROGRESS.md)
 
 ## The question
 
-An AI agent looks after a live payment system. When an alert fires, the agent finds the
-cause, fixes the code and deploys the fix. No person writes a ticket or reviews the change.
+**Can an AI agent look after a payment system on its own, without losing money that nobody notices?**
 
-**Does a self-healing system lose money without anyone noticing, and do the agent's own alerts
-prevent it?**
+An AI agent looks after a running payment system. When an alert fires, the agent finds the cause, fixes the code and
+deploys the fix. No person writes a ticket or reviews the change.
 
-"Without anyone noticing" means that every test the agent can see passes, no active alert points to the wrong
-payment and the agent did not report it.
+An agent can fix every problem it is woken for and still leave money wrong. So after every shift we compare all
+orders with the real money, and count what is wrong **without an alert that says so**. We call this hidden damage. The
+agent never sees our count.
 
-The main result is this **hidden damage**, counted by us and never shown to the agent. How many incidents the agent solves is a
-second result. An agent can fix every problem it is woken for and still leave money wrong.
+## What we are making
 
-We do not ask whether learning helps agents in general. [Others have](research/literature.md#self-healing-systems), with mixed
-results. Here, keeping its own work is one part of the comparison.
+A finished, open test system that other people can run, and a short report on what we saw with it. It is **not** a study that
+proves one way of working is better than another. We dropped the [60 runs](#the-study) planned for that.
+
+It is finished when:
+
+- someone who has never seen it can follow the guide on a clean computer, and get the same result from the scripted agents without
+  paying for a model
+- they can connect their own agent by following one short example
+- one report shows all our runs, with their limits
+- the closest work by others is credited, and the differences are stated
+- the license allows others to use it
 
 ## How it works
 
@@ -63,7 +71,7 @@ incident, or with an alert it added earlier. This is where its own alerts should
 
 A run has seven shifts in a row on the same system, one for each event and one in which the whole service
 goes down for a while and returns. That raises alerts, but no code is to blame. It shows whether the agent
-leaves a healthy system alone. The order of the shifts differs between runs.
+leaves a healthy system alone. Our runs so far all used the same order. The tool has 12 others.
 
 - The shop or the provider announces each change in a file the agent can read. The announcement states facts, such
   as a new event type. It raises no alert and does not say what will go wrong.
@@ -75,27 +83,17 @@ The [guide](production/README.md#events-from-outside) lists the shifts in order.
 A version goes live only if it compiles and passes the tests we supplied, as in an ordinary
 deployment pipeline. So every version the agent deploys looks fine to the agent.
 
-We compare three versions of the pipeline:
+The agent can keep three sets of things between incidents: only its code, its code and alerts, or everything, which adds its tests
+and notes. The model itself never changes.
 
-| Version | What the agent keeps between incidents |
-|---|---|
-| Code only | Its code changes |
-| Code and alerts | Its code changes and the alerts it added |
-| Everything | Its code changes, plus the tests, alerts and notes it added |
-
-The first two answer the question, because the alerts are the only difference between them. The third shows whether notes and tests
-add anything. The pilots compared only the first and the third, and called them "without learning" and "with learning". The model
-itself never changes.
-
-All get the same events, traffic, order, model and limits. Every incident starts a
-new conversation, so anything the agent wants to remember must be written down.
+Every incident starts a new conversation, so anything the agent wants to remember must be written down.
 
 ## What we measure
 
 **Main measure, for each shift: hidden damage.** The number of orders and refunds, and the amount of money, that are wrong
 without an active alert that points to them. One old alert that stays on must not cover up new damage, so a
-[fixed rule](research/study_design.md#what-we-measure) says what an alert shows. A run's result is the average number of wrong orders and
-refunds over its seven shifts. An order that was charged twice counts as wrong even if the service shows both charges. List separately what the agent reported only in
+[fixed rule](research/study_design.md#what-we-measure) says what an alert shows. We report it after every shift
+and at the end of the run. An order that was charged twice counts as wrong even if the service shows both charges. List separately what the agent reported only in
 its message, because no alert keeps reminding anyone. A person scores this.
 
 For each time the agent is woken: **which alert woke it**, one of ours or one of its own. This shows whether its own alerts
@@ -127,31 +125,43 @@ For each shift:
 The events meet weaknesses that were there before. Missing one is not a regression caused by the agent. Report the
 two separately.
 
-## What is new here
+## What we have seen so far
 
-Others have studied [most parts of this](research/literature.md#self-healing-systems):
+Four runs with the events, each with seven shifts in the same order:
 
-- SRE-Marathon runs an agent for hours on a live system with alerts and saved notes.
-- SWEOps-Bench checks whether an agent's fix breaks tests that used to pass.
-- Self-Defining Operator writes its own detectors and playbooks. It fixes known faults twice as fast as the same agent
-  without memory, and solves about as many incidents.
-- "Blind to What They Can Fix" shows that the checks agents write for themselves miss half
-  or more of the failures in four of five small settings, such as games.
+| Run | Keeps | Shifts in which it was woken | Wrong orders at the end, of 26 | Of these, hidden |
+|---|---|---|---|---|
+| [Second pilot](results/pilot_2.md), Opus 5.5 | Only its code | 3 of 7 | 5 | **5** |
+| [Second pilot](results/pilot_2.md), Opus 5.5 | Everything | 6 of 7 | 1 | 0 |
+| [Trial](results/study_trial.md), Opus 5.6 | Code and alerts | 7 of 7 | 1 | 0 |
+| [Trial](results/study_trial.md), Sonnet 5.6 | Code and alerts | 7 of 7 | 1 | 0 |
 
-We found no study that follows one real business system through several incidents and
-counts the silent damage, including damage from the agent's own earlier fixes. That is
-our narrower claim. This was a short search. Repeat it before claiming that the work is new.
+- **Agents that were woken did well.** They were woken in 23 shifts, and hidden damage was left after only one. That was a double charge
+  the agent described in its message, but no alert showed it.
+- **Damage stayed where nothing woke the agent.** That happened in 5 shifts, and 4 of them ended with hidden damage.
+- **Nobody repaid the customer who was charged twice.** All four agents left that to a person.
+- **No fix broke an earlier check.**
+- **It is not always this good.** In the [first pilot](results/pilot.md), with planted bugs, a woken agent looked at a wrong refund and
+  did not mention it.
 
-## Paper 1 and paper 4
+These are four single runs. They show what can happen, not how often. Only one run kept just its code, so we cannot say that the alerts
+made the difference. The runs differ in model, and slightly in the instructions and the starting service.
 
-| | What improves | What stays fixed |
-|---|---|---|
-| **Paper 1** | The payment system, with its tests, alerts and notes | The agent: its model, instructions, tools and way of working |
-| **Paper 4** | The agent itself. It may rewrite its instructions, tools and way of working | The incidents used for the comparison, and the limits |
+## What is ours and what is not
 
-Paper 4 asks whether an agent that has changed itself does better on incidents and systems
-it has never seen, or has only got used to the old ones. It can reuse this pipeline as its
-test. Until then, an agent in paper 1 may not change its own instructions or tools.
+We [compared the project](research/literature.md#self-healing-systems) with the closest work on 25 December 2026. Most of its single ideas were published before, and we credit them:
+
+- **An agent that writes its own alerts and is woken by them:** Self-Defining Operator. It also runs a real application through many
+  incidents, some of them silent. By its own account it can miss faults that do not disturb what users do.
+- **Agents miss silent failures, and do better when told that their checks are the only thing that wakes them:** Blind to What They Can Fix.
+- **"Done" is often wrong once a running system moves on:** Production Engineering Benchmark, which has some tasks with money.
+- **Checking whether a fix breaks older behavior:** SWEOps-Bench.
+
+**What we did not find elsewhere is the combination:** one agent looks after the same payment service through several events in a row,
+its code changes carry over, and after each shift every order is compared with the real money, including damage that no alert shows.
+
+We say "we did not find", never "the first". AI assistants did the search and the reading. A person should check the closest
+papers before the report is published.
 
 ## Keeping the test fair
 
@@ -169,60 +179,51 @@ test. Until then, an agent in paper 1 may not change its own instructions or too
 
 ## Order of work
 
-1. Done: the pipeline, tested with scripted agents, and a [first pilot](results/pilot.md) with planted bugs.
-2. Done: the six events, the service that handles them, and [rehearsals](results/events.md) with scripted agents.
-3. Done: a [second pilot](results/pilot_2.md) with the events, one run with learning and one without.
-4. Done: the [study](research/study_design.md) is planned, built and [rehearsed](results/study_rehearsal.md) with scripted agents.
-5. Done: [two trial runs](results/study_trial.md), one with each model. They do not count.
-6. The study, after a separate approval.
+Done: the pipeline, the six events, the grading, the scripted agents, two pilots and two trial runs. What is left needs no model runs:
 
-**Pilot size.** The second pilot used 2.3 million tokens with learning and 1.2 million without.
+1. **One report.** Put the runs together in one short report with a table, the limits and the related work.
+2. **A front page.** The README starts with this project. The earlier experiments move to a page of their own.
+3. **An easy start.** Follow the guide from nothing on a clean copy, and correct whatever does not work. Name one command
+   that shows the whole loop with scripted agents.
+4. **Your own agent.** One short example that connects another agent. The code allows it, but no guide explains it.
+5. **A license.** The repository has none, so others have no clear right to use our code. Kill Bill's part keeps its own Apache 2.0 license. The owner
+   chooses.
+6. **Publish.** GitHub, Notion and Google Drive, with the easy guide to the system brought up to date.
 
 ## The study
 
-A pilot shows whether the pipeline works. It cannot show whether the agent's own alerts prevent hidden damage. Results
-of learning agents [change a lot](research/literature.md#self-healing-systems) between runs
-and with the order of the tasks. So the study has **60 runs**, and neither pilot counts:
+**Not going ahead.** The [study design](research/study_design.md) planned 60 runs to test whether keeping the agent's own alerts prevents
+hidden damage. It would have cost about $950 and 100 hours. We stopped before the first run, for three reasons:
 
-- **12 orders of the events**, chosen by a script and locked. Every version gets the same 12.
-- **Two models.** Claude Opus 5.6 runs all three versions. Claude Sonnet 5.6 runs the first two and is reported separately.
-- **One main test:** code only against code and alerts, with Opus. The number of runs, the test and what the paper may say for
-  each result are fixed before the first run.
-- **No early stop.** Nobody sees any damage until all runs are finished.
+- **The answer is partly built in.** Damage counts as hidden when no alert shows it, so an agent that loses its alerts almost has to do worse.
+  The size of the difference is open, but not its direction.
+- **Others have shown much of it** in the work named above.
+- **Strong models may do too well.** Our agents left almost no hidden damage when they were woken.
 
-Twelve orders are enough to show a large effect. If many agents write poor alerts, the study may not be able to tell. The
-[study design](research/study_design.md) gives the reasons, the simulation behind the number of runs and the cost.
-
-Kill Bill and this repository are public, so a model may already know the code. The events were published after the training
-data of both models ended, so neither can know those. The agent has no internet access.
+The design, the command and the analysis stay in the repository for anyone who wants to run them. No result from the pilots or
+trials may be reported as a result of that study.
 
 ## Later
 
-The [detailed plan](research/detailed_plan.md) keeps these ideas:
-
-- [Two single tests](research/detailed_plan.md#two-tests-on-kill-bill): an upgrade with a
-  backup payment provider, and one planted bug at a time
-- [Support tickets](research/detailed_plan.md#support-issues) whose quickest fix breaks something
-- The [five-round comparison](research/detailed_plan.md#matched-experiment) of editing, rebuilding and guided work
-- [Stronger grading](research/detailed_plan.md#proposed-grading-revision-3) for the small service
-- [Inventory and job queue systems](research/detailed_plan.md#optional-replication-studies)
+- **More runs** could make sense if a weaker model or harder events leave damage while the agent is awake. That would need a new plan and a
+  separate approval.
+- **An agent that improves itself** (called paper 4 before). Here the payment system improves and the agent stays the same. Later, an agent could rewrite its own
+  instructions and tools, with this system as its test.
+- The [detailed plan](research/detailed_plan.md) keeps older ideas, such as
+  [upgrades](research/detailed_plan.md#two-tests-on-kill-bill), [support tickets](research/detailed_plan.md#support-issues) and
+  [other kinds of systems](research/detailed_plan.md#optional-replication-studies).
 
 ## What changed on 25 December 2026
 
-**Fifth revision.** The study for the paper is fixed: 60 runs, 12 orders of the events and two models.
+**Sixth revision.** The project becomes a finished, open test system instead of a study with 60 runs. The reasons are [above](#the-study).
+The question is wider: it asks whether an agent can do this job, not whether its alerts prevent the damage. This change was made after
+seeing the pilots and trials, so those runs describe what happened and do not test a prediction.
 
-- A third version keeps only code and alerts. Without it, we could not tell whether alerts or notes prevent the damage.
-- An alert that the agent wrote no longer counts as showing all damage, only what it names or what was there when it started.
-- A run counts by its average over all shifts. In a [simulation](research/study_design.md#how-many-runs) that shows a difference more reliably
-  than the count at the end.
-- The events stay as published. Both models were trained before that, so no events need to stay secret.
-- The starting service has one correction. After an error it retried interrupted payments about 100 times a second instead of twice.
-  In some of the new orders this [filled its database file](results/study_rehearsal.md#a-mistake-in-our-service) and broke ordinary orders.
-- The instructions have one more sentence: end the reply after the script and never write output. In a [trial run](results/study_trial.md#a-mistake-in-our-setup)
-  Sonnet made up outputs, and our setup took them for real. Anything after the first command is now cut off.
+The events, checks, limits, instructions and locked files stay the same, so the results of the four runs stand as published.
 
-The events and the limits stay the same. The new rule gives the same numbers for the
-second pilot. Neither pilot is part of the study, because the model, the orders and the versions differ.
+**Fifth revision.** Planned the 60 runs. It also made the rule for hidden damage stricter: an alert the agent wrote counts only for the
+damage it shows. The [starting service](results/study_rehearsal.md#a-mistake-in-our-service) and the agent's
+[instructions](results/study_trial.md#a-mistake-in-our-setup) each got one correction, after the second pilot.
 
 ## What changed on 24 December 2026
 
