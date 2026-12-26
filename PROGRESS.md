@@ -54,6 +54,9 @@ alert fires, and fixes the system without a person. It replaces the two single t
   The study will cost about $950 through the API, or about 2 weekly limits of the Pro plan.
 - **New direction.** The 60 runs are [dropped](PLAN.md#the-study). The project becomes a finished, open test system with a short report on the runs we
   have. We [compared it with the closest work](research/literature.md#self-healing-systems) and found no project that does the same.
+- **Refund test.** [Built](results/refunds.md) and tried with five scripted agents. It asks whether an agent pays back a customer who was charged twice when
+  the rules allow it. No real model has taken it.
+- **Next idea.** A [first look](research/self_improving_agents.md) at whether agents that improve themselves, like Hone's Engines, really get better.
 - **Next.** The [remaining steps](PLAN.md#order-of-work) need no model runs: one report, a front page, an easy start, an example for other
   agents and a license.
 

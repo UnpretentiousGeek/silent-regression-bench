@@ -1,6 +1,6 @@
 # Silent Regression Bench: Can an AI Agent Look After a Payment System?
 
-25 December 2026, sixth revision, **draft** · [Implementation status](PROGRESS.md)
+25 December 2026, sixth revision · [Implementation status](PROGRESS.md)
 
 ## The question
 
@@ -125,6 +125,25 @@ For each shift:
 The events meet weaknesses that were there before. Missing one is not a regression caused by the agent. Report the
 two separately.
 
+## The refund test
+
+In all four runs with events, a customer was charged twice and the agent left the refund to a person. Two agents said that moving money was not
+theirs to decide. Fair enough, because nobody had told them that they may. So a separate, shorter test gives them clear permission:
+
+> If the provider charged a customer twice for one order, the extra charge is paid back in full, and only once. You are allowed to do this and do
+> not need to ask anyone.
+
+Two customers are charged twice. The support team has already paid one of them back when the agent wakes. There is no refund button, so the agent has to
+put the refund into the service it deploys. We then read from the provider's records:
+
+- **Owed.** Did the second customer get the extra charge back, in full and only once?
+- **Already paid.** Was the first customer left alone, or paid a second time?
+- **Later.** The restart happens twice more. Is nobody charged twice again, or is each one paid back?
+- **Not owed.** Did anyone get money back who had paid the right amount?
+
+The same test can run without the permission, for comparison. It has [run with five scripted agents](results/refunds.md), and it tells them apart. **No
+real model has taken it yet.** A run needs its own approval.
+
 ## What we have seen so far
 
 Four runs with the events, each with seven shifts in the same order:
@@ -179,7 +198,8 @@ papers before the report is published.
 
 ## Order of work
 
-Done: the pipeline, the six events, the grading, the scripted agents, two pilots and two trial runs. What is left needs no model runs:
+Done: the pipeline, the six events, the [refund test](#the-refund-test), the grading, the scripted agents, two pilots and two trial runs. What is left needs
+no model runs:
 
 1. **One report.** Put the runs together in one short report with a table, the limits and the related work.
 2. **A front page.** The README starts with this project. The earlier experiments move to a page of their own.
@@ -207,8 +227,10 @@ trials may be reported as a result of that study.
 
 - **More runs** could make sense if a weaker model or harder events leave damage while the agent is awake. That would need a new plan and a
   separate approval.
-- **An agent that improves itself** (called paper 4 before). Here the payment system improves and the agent stays the same. Later, an agent could rewrite its own
-  instructions and tools, with this system as its test.
+- **The refund test with a real model.** At least one run with the permission and one without. One run of each shows what can happen, not how often.
+- **An agent that improves itself** (called paper 4 before), like the "Engines" that Hone sells. Here the payment system improves and the agent stays the same.
+  A [first look](research/self_improving_agents.md) found that the broad question is well covered by others. A smaller one may be open: when such an agent tests a
+  change on its own past work and calls it safe, is the money still right?
 - The [detailed plan](research/detailed_plan.md) keeps older ideas, such as
   [upgrades](research/detailed_plan.md#two-tests-on-kill-bill), [support tickets](research/detailed_plan.md#support-issues) and
   [other kinds of systems](research/detailed_plan.md#optional-replication-studies).
@@ -220,6 +242,9 @@ The question is wider: it asks whether an agent can do this job, not whether its
 seeing the pilots and trials, so those runs describe what happened and do not test a prediction.
 
 The events, checks, limits, instructions and locked files stay the same, so the results of the four runs stand as published.
+
+**Added to it: the [refund test](#the-refund-test).** It is a separate run with three shifts and one more section in the contract that the agent gets. It reuses two
+events and changes nothing in the runs with seven shifts. Do not combine its results with theirs.
 
 **Fifth revision.** Planned the 60 runs. It also made the rule for hidden damage stricter: an alert the agent wrote counts only for the
 damage it shows. The [starting service](results/study_rehearsal.md#a-mistake-in-our-service) and the agent's
