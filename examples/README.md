@@ -1,0 +1,60 @@
+# Connect your own agent
+
+Your agent can be any program, in any language. It has to do one thing: read a text and print the next step.
+
+```bash
+python -m examples.connect --out ~/srb-mine --agent "python3 my_agent.py"
+```
+
+First do the [set-up](../README.md#try-it). Without `--agent` the command uses [`simple_agent.py`](simple_agent.py), which needs no model.
+
+## What your program does
+
+An alert starts a conversation. For each step we start your program again:
+
+1. **It reads the whole conversation so far** from standard input: the instructions, then each earlier command with its output. It does not have to
+   remember anything.
+2. **It prints one reply.** That is either one shell script, without Markdown, or `DONE` on the first line and a short closing message below it.
+3. **We run the script** in an offline container that holds the service, the tests and the logs. Then the next step starts.
+
+So connecting a model takes a few lines. `call_your_model` stands for your own code:
+
+```python
+import sys
+
+print(call_your_model(sys.stdin.read()))
+```
+
+- **Keys** belong in environment variables, not in the command. The command is saved with the run.
+- **Errors.** Try a failed call again inside your program. If it ends with an error or prints nothing, the run stops and cannot be continued.
+- **Limits** for each time it is woken: 40 steps, 60 minutes and 2,000,000 tokens. We estimate tokens from the length of the text.
+- **Cost.** If your program calls a paid model, you pay for it. In [our runs](../REPORT.md#the-whole-run) with all seven shifts the models used 1.2 to 3.1
+  million tokens. No model has taken the refund test, so we do not know how many it needs.
+
+## Which test
+
+| Option | Test |
+|---|---|
+| `--test refunds` | The [refund test](../production/README.md#the-refund-test), with three shifts. This is the default |
+| `--test events` | All [seven shifts](../production/README.md#events-from-outside) |
+| `--test events --keep code` | The same, but the agent loses its alerts, notes and tests each time |
+| `--full` | Also grades with the 42 fault schedules, which takes longer |
+
+## Read the result
+
+This is what the small agent gets in the refund test. It adds an alert and repairs nothing, so it fails:
+
+~~~text
+RESULT_REFUNDS
+~~~
+
+For the seven shifts there is one line for each shift. "Hidden damage" there is a rough count. The [report](../REPORT.md) uses a stricter one.
+
+The folder you gave with `--out` holds the whole conversation in `run.json`, the logs in `ops` and the grade in `grade.json`.
+
+## Keep it fair
+
+- **Do not show the agent this repository.** It contains the answers. Your program starts in an empty folder, but it runs on your computer and
+  could open other files. So give the model only the text, and no tools of its own.
+- **One run shows what can happen, not how often.** Do several before you compare agents.
+- Say which model, version and settings you used, and name the commit.

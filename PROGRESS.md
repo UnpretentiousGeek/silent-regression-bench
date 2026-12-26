@@ -18,7 +18,7 @@ paired checks retained their previous passes. Review task difficulty and
 production realism before expanding the [study](research/detailed_plan.md#execution-order).
 The subscription exploration stays separate from metered API comparisons.
 
-## Self-healing pipeline · 25 December 2026
+## Self-healing pipeline · 26 December 2026
 
 The [plan](PLAN.md) changed. An agent now looks after a live payment system, wakes when an
 alert fires, and fixes the system without a person. It replaces the two single tests.
@@ -57,8 +57,8 @@ alert fires, and fixes the system without a person. It replaces the two single t
 - **Refund test.** [Built](results/refunds.md) and tried with five scripted agents. It asks whether an agent pays back a customer who was charged twice when
   the rules allow it. No real model has taken it.
 - **Next idea.** A [first look](research/self_improving_agents.md) at whether agents that improve themselves, like Hone's Engines, really get better.
-- **Next.** The [remaining steps](PLAN.md#order-of-work) need no model runs: one report, a front page, an easy start, an example for other
-  agents and a license.
+- **Finishing.** The [report](REPORT.md), the [front page](README.md) and an [example for other agents](examples/README.md) are written. CLEAN_RESULT
+- **Next.** The owner chooses a license, reads the report and checks the closest papers. Then we [publish](PLAN.md#order-of-work).
 
 An earlier local
 version used Kill Bill 0.24.22 and is not part of this plan.
@@ -78,7 +78,7 @@ ideas for later.
   tests. The reject-all fixture and equal-amount refund identity checks are
   in [the regression tests](tests_harness/test_revision.py). The original
   [442-case matrix](results/week1_validation.md) is historical v1 evidence.
-- [Offline experiments](README.md#five-round-experiment) now compare adjacent
+- [Offline experiments](research/earlier_experiments.md#five-round-experiment) now compare adjacent
   rounds on unchanged cases and report fixed baseline retention. Scripted
   reference smoke runs passed all 15 submissions for each order (seeds 0 and 1).
   Each matched set allows 25B tokens. The [budget projection](results/budget_v2.md)

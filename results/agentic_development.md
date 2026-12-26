@@ -22,7 +22,7 @@ original. It is still a compact baseline.
 | [Trajectory tests](../tests_harness/test_agentic_run.py) | Stubbed editing and grading checked all 15 round starts, conversation resets, matched allowances and failure inheritance |
 | Original [development matrix](matrix_v2.md) | 442 valid cases and 362 matching replays across the original fixtures |
 
-Reproduce the editor and negative control with the [Docker commands](../README.md#tool-using-payment-agents).
+Reproduce the editor and negative control with the [Docker commands](../research/earlier_experiments.md#tool-using-payment-agents).
 For the baseline, run the following from the same environment.
 
 ```bash

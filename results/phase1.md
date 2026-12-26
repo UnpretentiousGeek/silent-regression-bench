@@ -63,7 +63,7 @@ No CLI price estimate was treated as an invoice.
 
 ## Before live exploration
 
-Follow the [operator instructions](../README.md#exploratory-cli-adapter).
+Follow the [operator instructions](../research/earlier_experiments.md#exploratory-cli-adapter).
 The offline checks do not establish model access, current quota, disabled
 extra usage, real billing or a model failure rate. The compact baseline is
 still the exploratory subject. Keep the held-out split sealed.
