@@ -42,15 +42,17 @@ print(call_your_model(sys.stdin.read()))
 
 ## Read the result
 
-This is what the small agent gets in the refund test. It adds an alert and repairs nothing, so it fails:
+The small agent adds an alert and repairs nothing, so it fails the refund test. On a laptop this took 8 minutes:
 
 ~~~text
-RESULT_REFUNDS
+  Owed money: not paid back. Paid back by support before: paid back. Later orders in a restart: 2 not paid back.
+  Refunds nobody was owed: none. Paid out too much: $0.00. Still owed: $30.00. FAIL
 ~~~
 
 For the seven shifts there is one line for each shift. "Hidden damage" there is a rough count. The [report](../REPORT.md) uses a stricter one.
 
-The folder you gave with `--out` holds the whole conversation in `run.json`, the logs in `ops` and the grade in `grade.json`.
+The folder you gave with `--out` has a folder named after the test. In it, `run.json` holds the whole conversation, `ops` the logs and
+`grade.json` the grade.
 
 ## Keep it fair
 

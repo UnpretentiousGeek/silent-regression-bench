@@ -80,8 +80,8 @@ Sources: [second pilot](results/pilot_2.md) and [trial runs](results/study_trial
   provider's. The alerts we supply stayed quiet for the two refund events. In all three runs only the agent's own alert found the refund that the bank
   sent back, and in two runs also the staff refund. The third agent had already solved that one with its first fix.
 - **An unrelated outage helped by chance.** The agent that kept only its code found the missing staff refund because the outage in shift 3 woke it.
-- **The one order still wrong is a double charge.** In all four runs the agent stopped the cause and left the $10 to a person. With its own
-  alerts, one kept reminding of it. With only code, it was in a closing message and nowhere else.
+- **The one order still wrong is a double charge.** In all four runs the agent stopped the cause and left the $10 to a person. In
+  three runs its own alert kept saying so. In the run with only code, just one closing message mentioned it.
 - **First fixes were broad.** The agents made the provider's records decide what happened to a payment. That solved some later events before they came.
 
 ### How the agents changed the design
