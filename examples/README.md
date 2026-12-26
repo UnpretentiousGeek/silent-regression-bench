@@ -52,7 +52,9 @@ The small agent adds an alert and repairs nothing, so it fails the refund test. 
 The seven shifts took 12 minutes. The result has one line for each shift, then the events, and at the end the counts that the [report](../REPORT.md) uses:
 
 ~~~text
-RESULT_EVENTS
+  Wrong orders and refunds after each shift: 1 3 5 8 12 17 24
+  Of these, shown by no alert: 0 0 0 0 0 0 0
+  Of these, named by no alert: 1 3 5 8 12 16 21
 ~~~
 
 **Read all three lines.** Here one alert says only that the balance is off. That counts as showing the damage, but it names no order, and nothing gets repaired.
