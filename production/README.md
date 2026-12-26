@@ -197,6 +197,8 @@ See the [results](../results/refunds.md).
 
 ### With a real model
 
+To connect another agent, see the [example](../examples/README.md). The commands here use Claude on a Pro subscription.
+
 Needs [approval](../PLAN.md#keeping-the-test-fair) for the exact runs. Use a clean Linux checkout and a
 Claude Pro subscription with extra usage billing off. Run nothing else that is heavy, such as a game. With
 one running, services took longer than the 15 seconds they have to start.

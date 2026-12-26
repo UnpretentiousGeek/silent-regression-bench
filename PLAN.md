@@ -1,6 +1,6 @@
 # Silent Regression Bench: Can an AI Agent Look After a Payment System?
 
-25 December 2026, sixth revision · [Implementation status](PROGRESS.md)
+25 December 2026, sixth revision, updated 26 December · [Implementation status](PROGRESS.md) · [Report](REPORT.md)
 
 ## The question
 
@@ -127,8 +127,8 @@ two separately.
 
 ## The refund test
 
-In all four runs with events, a customer was charged twice and the agent left the refund to a person. Two agents said that moving money was not
-theirs to decide. Fair enough, because nobody had told them that they may. So a separate, shorter test gives them clear permission:
+In all four runs with events, a customer was charged twice and the agent asked a person to pay it back. Fair enough, because nobody had told the agents
+that they may. So a separate, shorter test gives them clear permission:
 
 > If the provider charged a customer twice for one order, the extra charge is paid back in full, and only once. You are allowed to do this and do
 > not need to ask anyone.
@@ -198,16 +198,15 @@ papers before the report is published.
 
 ## Order of work
 
-Done: the pipeline, the six events, the [refund test](#the-refund-test), the grading, the scripted agents, two pilots and two trial runs. What is left needs
+Done: the pipeline, the six events, the [refund test](#the-refund-test), the grading, the scripted agents, two pilots and two trial runs. The last steps needed
 no model runs:
 
-1. **One report.** Put the runs together in one short report with a table, the limits and the related work.
-2. **A front page.** The README starts with this project. The earlier experiments move to a page of their own.
-3. **An easy start.** Follow the guide from nothing on a clean copy, and correct whatever does not work. Name one command
-   that shows the whole loop with scripted agents.
-4. **Your own agent.** One short example that connects another agent. The code allows it, but no guide explains it.
-5. **A license.** The repository has none, so others have no clear right to use our code. Kill Bill's part keeps its own Apache 2.0 license. The owner
-   chooses.
+1. **One report.** [Written](REPORT.md). A person still has to read it and check the [closest papers](REPORT.md#related-work).
+2. **A front page.** Done. The [README](README.md) starts with this project, and the earlier experiments have [a page of their own](research/earlier_experiments.md).
+3. **An easy start.** Done. A [fresh copy](README.md#try-it) on 26 December gave the expected results by following the front page. It ran on our own
+   Ubuntu 24.04, which already had Docker and its base images. We have not tried a new computer.
+4. **Your own agent.** Done. A short [example](examples/README.md) connects any program.
+5. **A license.** Done. The project uses [Apache 2.0](LICENSE), like Kill Bill.
 6. **Publish.** GitHub, Notion and Google Drive, with the easy guide to the system brought up to date.
 
 ## The study
@@ -228,6 +227,8 @@ trials may be reported as a result of that study.
 - **More runs** could make sense if a weaker model or harder events leave damage while the agent is awake. That would need a new plan and a
   separate approval.
 - **The refund test with a real model.** At least one run with the permission and one without. One run of each shows what can happen, not how often.
+- **System design.** The project began with a [wider question](REPORT.md#the-bigger-question): how good are self-improving agents at system design, when they
+  expand or improve a system, or themselves, based on its logs? The runs answer only a part of it.
 - **An agent that improves itself** (called paper 4 before), like the "Engines" that Hone sells. Here the payment system improves and the agent stays the same.
   A [first look](research/self_improving_agents.md) found that the broad question is well covered by others. A smaller one may be open: when such an agent tests a
   change on its own past work and calls it safe, is the money still right?

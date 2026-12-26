@@ -69,7 +69,7 @@ The final `PASS` file appears only after these checks finish.
 Record Git SHA, environment, protocol ID, worker type, outcome and missing
 coverage. Keep raw JSON and logs private. Publish only reviewed summaries.
 For one failure use the named scenario or seed with the same build, order
-count and task as described in the [runner guide](../README.md#evaluation-protocol-v2).
+count and task as described in the [runner guide](../research/earlier_experiments.md#evaluation-protocol-v2).
 Retain the original outcome even if a later attempt passes.
 
 ## Reserve custody
