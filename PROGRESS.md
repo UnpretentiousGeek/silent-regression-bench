@@ -57,7 +57,8 @@ alert fires, and fixes the system without a person. It replaces the two single t
 - **Refund test.** [Built](results/refunds.md) and tried with five scripted agents. It asks whether an agent pays back a customer who was charged twice when
   the rules allow it. No real model has taken it.
 - **Next idea.** A [first look](research/self_improving_agents.md) at whether agents that improve themselves, like Hone's Engines, really get better.
-- **Finishing.** The [report](REPORT.md), the [front page](README.md) and an [example for other agents](examples/README.md) are written. CLEAN_RESULT
+- **Finishing.** The [report](REPORT.md), the [front page](README.md) and an [example for other agents](examples/README.md) are written. A fresh copy gave the
+  expected results by following the front page, on a computer that already had Docker.
 - **Next.** The owner chooses a license, reads the report and checks the closest papers. Then we [publish](PLAN.md#order-of-work).
 
 An earlier local

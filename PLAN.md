@@ -203,7 +203,8 @@ no model runs:
 
 1. **One report.** [Written](REPORT.md). A person still has to read it and check the [closest papers](REPORT.md#related-work).
 2. **A front page.** Done. The [README](README.md) starts with this project, and the earlier experiments have [a page of their own](research/earlier_experiments.md).
-3. **An easy start.** CLEAN_RESULT
+3. **An easy start.** Done. A [fresh copy](README.md#try-it) on 26 December gave the expected results by following the front page. It ran on our own
+   Ubuntu 24.04, which already had Docker and its base images. We have not tried a new computer.
 4. **Your own agent.** Done. A short [example](examples/README.md) connects any program.
 5. **A license.** The repository has none, so others have no clear right to use our code. Kill Bill's part keeps its own Apache 2.0 license. The owner
    chooses.

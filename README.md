@@ -33,13 +33,22 @@ pip install -r requirements.txt
 sh production/image.sh python
 ```
 
-The last command downloads Java and the libraries once. Then run two scripted agents through the refund test:
+The last command downloads Java and the libraries once. If Docker warns that its legacy builder is deprecated, ignore it. Then run two scripted agents through the refund test:
 
 ```bash
 python -m production.refunds rehearse --only "leaves it" --only "pays back" --out ~/srb-first
 ```
 
-RESULT_FIRST
+It takes about 13 minutes on a laptop and prints:
+
+~~~text
+leaves it: ok
+  Owed money: not paid back. Paid back by support before: paid back. Later orders in a restart: 2 not paid back.
+  Refunds nobody was owed: none. Paid out too much: $0.00. Still owed: $30.00. FAIL
+pays back: ok
+  Owed money: paid back. Paid back by support before: paid back. Later orders in a restart: 2 paid back.
+  Refunds nobody was owed: none. Paid out too much: $0.00. Still owed: $0.00. PASS
+~~~
 
 "ok" means that the agent got the result it was written to get. The first one does nothing, so the test must fail it. The second one is woken, adds a
 repayment to the service and deploys it, and passes.
