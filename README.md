@@ -79,4 +79,5 @@ The agents under test must never see this repository, because it contains the hi
 
 ## License
 
-Not chosen yet. Kill Bill's part in [`production/engine/payment`](production/engine/payment) keeps its own [Apache 2.0 license](production/engine/LICENSE).
+[Apache 2.0](LICENSE). You may use, change and share this project if you keep the license and the notices, and say what you changed. The part copied from Kill Bill, in
+[`production/engine/payment`](production/engine/payment), has the same license and keeps the notices of its authors.

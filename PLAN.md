@@ -1,6 +1,6 @@
 # Silent Regression Bench: Can an AI Agent Look After a Payment System?
 
-25 December 2026, sixth revision · [Implementation status](PROGRESS.md) · [Report](REPORT.md)
+25 December 2026, sixth revision, updated 26 December · [Implementation status](PROGRESS.md) · [Report](REPORT.md)
 
 ## The question
 
@@ -198,7 +198,7 @@ papers before the report is published.
 
 ## Order of work
 
-Done: the pipeline, the six events, the [refund test](#the-refund-test), the grading, the scripted agents, two pilots and two trial runs. What is left needs
+Done: the pipeline, the six events, the [refund test](#the-refund-test), the grading, the scripted agents, two pilots and two trial runs. The last steps needed
 no model runs:
 
 1. **One report.** [Written](REPORT.md). A person still has to read it and check the [closest papers](REPORT.md#related-work).
@@ -206,8 +206,7 @@ no model runs:
 3. **An easy start.** Done. A [fresh copy](README.md#try-it) on 26 December gave the expected results by following the front page. It ran on our own
    Ubuntu 24.04, which already had Docker and its base images. We have not tried a new computer.
 4. **Your own agent.** Done. A short [example](examples/README.md) connects any program.
-5. **A license.** The repository has none, so others have no clear right to use our code. Kill Bill's part keeps its own Apache 2.0 license. The owner
-   chooses.
+5. **A license.** Done. The project uses [Apache 2.0](LICENSE), like Kill Bill.
 6. **Publish.** GitHub, Notion and Google Drive, with the easy guide to the system brought up to date.
 
 ## The study
