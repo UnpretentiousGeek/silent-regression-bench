@@ -1,6 +1,6 @@
 # Silent Regression: Do Self-Healing Payment Systems Stay Correct?
 
-Paper 1 · 24 December 2026, fifth revision · [Implementation status](PROGRESS.md)
+Paper 1 · 25 December 2026, fifth revision · [Implementation status](PROGRESS.md)
 
 ## The question
 
@@ -62,8 +62,8 @@ incident, or with an alert it added earlier. This is where its own alerts should
 ## One run
 
 A run has seven shifts in a row on the same system, one for each event and one in which the whole service
-goes down for a while and returns. The order differs between runs. That raises alerts, but no code is to blame. It shows whether the agent
-leaves a healthy system alone.
+goes down for a while and returns. That raises alerts, but no code is to blame. It shows whether the agent
+leaves a healthy system alone. The order of the shifts differs between runs.
 
 - The shop or the provider announces each change in a file the agent can read. The announcement states facts, such
   as a new event type. It raises no alert and does not say what will go wrong.
@@ -207,7 +207,7 @@ The [detailed plan](research/detailed_plan.md) keeps these ideas:
 - [Stronger grading](research/detailed_plan.md#proposed-grading-revision-3) for the small service
 - [Inventory and job queue systems](research/detailed_plan.md#optional-replication-studies)
 
-## What changed on 24 December 2026
+## What changed on 25 December 2026
 
 **Fifth revision.** The study for the paper is fixed: 60 runs, 12 orders of the events and two models.
 
@@ -218,9 +218,13 @@ The [detailed plan](research/detailed_plan.md) keeps these ideas:
 - The events stay as published. Both models were trained before that, so no events need to stay secret.
 - The starting service has one correction. After an error it retried interrupted payments about 100 times a second instead of twice.
   In some of the new orders this [filled its database file](results/study_rehearsal.md#a-mistake-in-our-service) and broke ordinary orders.
+- The instructions have one more sentence: end the reply after the script and never write output. In a [trial run](results/study_trial.md#a-mistake-in-our-setup)
+  Sonnet made up outputs, and our setup took them for real. Anything after the first command is now cut off.
 
-The events, the limits and the instructions of the two earlier versions stay the same. The new rule gives the same numbers for the
+The events and the limits stay the same. The new rule gives the same numbers for the
 second pilot. Neither pilot is part of the study, because the model, the orders and the versions differ.
+
+## What changed on 24 December 2026
 
 **Fourth revision.** The main question is now about hidden damage. It was whether the system gets more reliable with
 each incident.
