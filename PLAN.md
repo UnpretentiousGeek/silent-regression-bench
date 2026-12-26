@@ -173,7 +173,7 @@ test. Until then, an agent in paper 1 may not change its own instructions or too
 2. Done: the six events, the service that handles them, and [rehearsals](results/events.md) with scripted agents.
 3. Done: a [second pilot](results/pilot_2.md) with the events, one run with learning and one without.
 4. Done: the [study](research/study_design.md) is planned, built and [rehearsed](results/study_rehearsal.md) with scripted agents.
-5. Two trial runs, after approval. They do not count.
+5. Done: [two trial runs](results/study_trial.md), one with each model. They do not count.
 6. The study, after a separate approval.
 
 **Pilot size.** The second pilot used 2.3 million tokens with learning and 1.2 million without.

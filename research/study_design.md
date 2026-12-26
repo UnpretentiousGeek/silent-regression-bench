@@ -8,7 +8,7 @@ Agreed on 24 December 2026 and [built](../production/README.md#the-study). It fi
   prevent it?
 - **Runs.** 60 runs: 12 orders of the events, two models, and three versions of the agent with Opus or two with Sonnet.
 - **Main result.** Hidden damage with alerts kept, against hidden damage with only the code kept.
-- **Cost.** About four weeks on the Pro plan if the study uses half of it, or about $830 through the API. These are estimates, and we
+- **Cost.** About four weeks on the Pro plan if the study uses half of it, or about $950 through the API. These are estimates, and we
   choose between the two after the trial runs.
 
 ## The versions we compare
@@ -116,36 +116,36 @@ All of this holds for one payment system, a simulated provider and two models fr
 
 ## What it costs
 
-From the second pilot: a run with everything kept used 2.3 million tokens and a run with code only used 1.2 million. We assume that
-"code and alerts" costs as much as "everything", and that Sonnet uses as many tokens as Opus. Neither has been measured.
+From the [trial runs](../results/study_trial.md): "code and alerts" used 2.6 million tokens with Opus and 3.1 million with Sonnet. We assume that
+"everything" costs the same and that "code only" costs about half as much, as in the second pilot. Neither has been measured with these models.
 
 | | Runs | Tokens | API price |
 |---|---|---|---|
-| Opus, three versions | 36 | About 71 million | About $640 |
-| Sonnet, two versions | 24 | About 42 million | About $190 |
-| **Together** | **60** | **About 113 million** | **About $830** |
+| Opus, three versions | 36 | About 79 million | About $690 |
+| Sonnet, two versions | 24 | About 56 million | About $260 |
+| **Together** | **60** | **About 135 million** | **About $950** |
 
-- **On the Pro plan** there is no extra bill. The two pilot runs used about 86% of a 5-hour limit and 7% of a weekly limit, including a little
-  other work. The study would need about 1.8 weekly limits. That assumes Sonnet counts half as much, like its price.
-- **With API credits** the study would go faster and leave the Pro plan free. $1,000 in Anthropic credits is pending. That leaves room for
-  only about 20% more than the estimate, and the study would first need a connection to the API with a spending limit.
-- **All 60 runs go the same way,** through Pro or through the API. We choose after the trial runs, which use Pro and show the real cost.
-- **The computer** would be busy for roughly 75 hours, including grading. It cannot run a game at the same time.
+- **On the Pro plan** there is no extra bill. The Opus trial used about 70% of a 5-hour limit and 5% of a weekly limit, including a little
+  other work. The study would need about 2 weekly limits if usage follows the price.
+- **With API credits** the study would go faster and leave the Pro plan free. $1,000 in Anthropic credits is pending. That is
+  too tight: if "code only" costs as much as the others, the study costs about $1,160. It would also need a connection to the API with a spending limit.
+- **All 60 runs go the same way,** through Pro or through the API. We choose before the first run.
+- **The computer** would be busy for roughly 100 hours, including grading. It cannot run a game at the same time, and its lid must stay open.
 
 ## Before the study starts
 
 1. Done: the "code and alerts" version, the rule for alerts, the 12 orders, the command for all runs and the analysis.
 2. Done: a [rehearsal](../results/study_rehearsal.md) of every order with scripted agents.
-3. Update the Claude CLI. The installed version is older than both models.
-4. **Two trial runs, after approval:** "code and alerts" once with each model. They use the order of the pilots, check the setup and the
-   cost, and do not count.
-5. Correct the cost estimate, choose between Pro and API credits, repeat the literature search, and lock everything in one commit.
+3. Done: the Claude CLI is updated.
+4. Done: [two trial runs](../results/study_trial.md), "code and alerts" once with each model. They do not count. They found a mistake in our setup.
+5. Choose between Pro and API credits, repeat the literature search, and lock everything in one commit.
 6. **The study, after a separate approval.**
 
 ## Limits
 
 - **The scorer may guess the version.** The messages have no names on them, but an agent may mention its alerts.
 - **An agent can hide notes in its code or alerts,** as comments. All versions can do this, so none is completely without memory.
+- **Sonnet sometimes makes up outputs** after its command. Our setup [cuts them off](../results/study_trial.md#a-mistake-in-our-setup), and we report how often.
 - **The Claude CLI updates itself.** We record its version for every run. It gives the model no tools and uses our own instructions.
 
 ## Later

@@ -50,7 +50,9 @@ alert fires, and fixes the system without a person. It replaces the two single t
 - **New question.** The [plan](PLAN.md#the-question) now asks about hidden damage, not whether learning helps in general.
 - **Study.** [Planned](research/study_design.md) with 60 runs, two models and 12 orders of the events. The command, the rule for hidden damage and
   the analysis are [built](production/README.md#the-study), and scripted agents have [rehearsed](results/study_rehearsal.md) every order.
-- **Next.** Two trial runs, which need approval. The study needs a separate approval.
+- **Trial.** [Done](results/study_trial.md) with Opus 5.6 and Sonnet 5.6. It found a mistake in how our setup read answers, now corrected.
+  The study will cost about $950 through the API, or about 2 weekly limits of the Pro plan.
+- **Next.** Choose between the Pro plan and API credits, repeat the literature search and lock the setup. The study needs a separate approval.
 
 An earlier local
 version used Kill Bill 0.24.22 and is not part of this plan.
