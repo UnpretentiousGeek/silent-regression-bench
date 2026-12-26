@@ -62,6 +62,30 @@ def test_closing_message(text, message):
     assert broken.finished(text) == message
 
 
+MADE_UP = "Output:\ntotal 3\n\nNext command or DONE:\nDONE\nFixed it."
+
+
+@pytest.mark.parametrize("text,step,invented", [
+    ("ls\n\n" + MADE_UP, "ls", MADE_UP), ("ls\n\nNext command or DONE:", "ls", "Next command or DONE:"), ("ls -la\n", "ls -la\n", ""),
+    ("Next command or DONE:\nls\n" + MADE_UP, "ls", MADE_UP), ("Next command or DONE:\nDONE\nFixed.", "DONE\nFixed.", ""),
+    ("echo Output:\necho 'Output: 3'", "echo Output:\necho 'Output: 3'", ""), ("DONE\nIt now prints\nOutput:\n3", "DONE\nIt now prints\nOutput:\n3", ""),
+    (MADE_UP, "", MADE_UP)])
+def test_nothing_after_a_made_up_output_counts(text, step, invented):
+    found = broken.first_step(text)
+    assert (found[0].strip(), found[1]) == (step.strip(), invented)
+
+
+def test_a_made_up_output_never_reaches_the_shell_or_the_next_prompt():
+    prompts, commands, replies, record = [], [], iter(["ls\n\n" + MADE_UP, "DONE\nReally done."]), {}
+
+    def agent(request):
+        prompts.append(request.prompt)
+        return Reply(next(replies), 10, 5, 0.01)
+    broken.converse(agent, "text", lambda command, seconds: commands.append(command) or "real", broken.Budget(10**6, 60, 9), record, broken.time.monotonic())
+    assert commands == ["ls"] and "real" in prompts[1] and "total 3" not in prompts[1] and record["message"] == "Really done."
+    assert record["turns"][0]["invented"] == MADE_UP and "invented" not in record["turns"][1]
+
+
 def fake_editor(monkeypatch, files):
     from contextlib import contextmanager
     commands = []

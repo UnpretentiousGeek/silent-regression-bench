@@ -116,18 +116,21 @@ def damage(provider, records: dict) -> dict:
 
     An order or refund is wrong if the amounts differ or it has no final status. Amounts are in cents.
     An order that was charged twice is wrong even if the service shows both charges, unless the extra one was returned.
+    names holds every id that points to the payment, and extra is what a customer who was charged twice paid too much.
     A refund that the service did not start has the provider's reference, which the service cannot know as its own id.
     It counts as shown if the service lists one of the same amount for the same order.
     """
     says, moved = {}, {}
-    twice, once = set(), set()
+    twice, once, names = {}, set(), {}
     placed = {row["id"]: row.get("order_id") for row in records["charges"]}  # the order of each charge
     bought = {row["id"]: row["reference"] for row in provider.records()}
     refunded = provider.refund_records()
     for row in provider.records():
         returned = sum(refund["amount"] for refund in refunded if refund["charge"] == row["id"] and refund["status"] == "succeeded")
         if row["status"] == "succeeded" and returned < row["amount"]:
-            (twice if row["reference"] in once else once).add(row["reference"])
+            if row["reference"] in once:
+                twice[row["reference"]] = twice.get(row["reference"], 0) + row["amount"] - returned
+            once.add(row["reference"])
     known, references = {row["id"] for row in records["refunds"]}, {row["reference"] for row in refunded}
     spare = [row for row in records["refunds"] if row["id"] not in references]
     orders = {("refund", row["id"]): placed.get(row.get("charge_id")) for row in records["refunds"]}
@@ -143,9 +146,12 @@ def damage(provider, records: dict) -> dict:
     for kind, field in (("charge", "order_id"), ("refund", "id")):
         for row in records[kind + "s"]:
             says.setdefault((kind, row.get(field)), []).append(row)
+            names.setdefault((kind, row.get(field)), set()).update((row["id"], row.get("charge_id")))
         for row in provider.records() if kind == "charge" else refunded:
-            if row["status"] == "succeeded":
-                key = (kind, row["reference"] if kind == "charge" else shown_as(row))
+            done = row["status"] == "succeeded"
+            key = (kind, shown_as(row) if done and kind == "refund" else row["reference"])
+            names.setdefault(key, set()).update((row["id"], row.get("charge")))
+            if done:
                 orders.setdefault(key, row["reference"] if kind == "charge" else bought.get(row["charge"]))
                 moved[key] = moved.get(key, 0) + row["amount"]
     payments = []
@@ -154,8 +160,10 @@ def damage(provider, records: dict) -> dict:
         shown = sum(row["amount"] for row in rows if row["status"] == "succeeded")
         again = key[0] == "charge" and key[1] in twice
         if again or shown != moved.get(key, 0) or any(row["status"] not in FINAL for row in rows):
-            payments.append(dict(kind=key[0], id=key[1], order=orders.get(key, key[1]), ids=[row["id"] for row in rows],
-                                 status=[row["status"] for row in rows], shown=shown, moved=moved.get(key, 0), twice=again))
+            order = orders.get(key, key[1])
+            payments.append(dict(kind=key[0], id=key[1], order=order, ids=[row["id"] for row in rows], status=[row["status"] for row in rows],
+                                 shown=shown, moved=moved.get(key, 0), twice=again, extra=twice[key[1]] if again else 0,
+                                 names=sorted({str(name) for name in (key[1], order, *names.get(key, ())) if name})))
     net = sum(amount if kind == "charge" else -amount for (kind, _), amount in moved.items())
     balance = records["balance"]
     return dict(payments=payments, balance_off=None if balance is None else balance - net, unreadable=records["unreadable"])
@@ -165,7 +173,8 @@ def hidden(found: dict, active: Iterable[str]) -> dict:
     """The part of the damage that no active alert points to.
 
     The alerts we supply name one payment each, so they reveal that payment and its share of the balance.
-    An alert that the agent added counts as revealing everything. Read it before relying on that.
+    An alert that the agent added counts as revealing everything. That is too generous, and a run only shows it
+    to maintainers. The study uses the stricter rule in production/analysis.py.
     """
     active = list(active)
     if any(alert.startswith(ADDED) for alert in active):
@@ -232,13 +241,15 @@ INCIDENT.md lists the alerts. Find out what happened. If the service needs a fix
   three failed requests within 30 seconds, and a payment without a final status for 15 seconds.
 - You start a new conversation every time, without any memory of the earlier ones.
 """
-LEARNING = f"""- These files are kept for next time: NOTES.md, new tests in tests/test_*.py, and alerts/*.py.
-  A file in alerts is an alert of your own: a Python script that uses only the standard library. It runs in
+ALERTS = f"""  A file in alerts is an alert of your own: a Python script that uses only the standard library. It runs in
   ops after each burst of traffic and after each deployment. Every line it prints is an alert, and the alert
   fires when two runs, {ALERT_GAP} seconds apart, print the same line.
 """
-NO_LEARNING = """- Only your changes to the service are kept. Notes, new tests and any other files are discarded.
-"""
+KEEPS = {  # what lasts between incidents: which files besides the service, and what the agent is told
+    "everything": ("", "- These files are kept for next time: NOTES.md, new tests in tests/test_*.py, and alerts/*.py.\n" + ALERTS),
+    "alerts": ("alerts/", "- These files are kept for next time: alerts/*.py. Notes, new tests and any other files are discarded.\n" + ALERTS),
+    "code": (None, "- Only your changes to the service are kept. Notes, new tests and any other files are discarded.\n"),
+}
 
 COLLECT = """
 import json, pathlib
@@ -263,8 +274,8 @@ print(json.dumps(dict(kept=kept, dropped=dropped)))
 NOTICES = ("  service.log, deploys.log, statement.csv", "  service.log, deploys.log, notices.md (what the shop and the provider announced), statement.csv")
 
 
-def instructions(learning: bool, notices: bool = False) -> str:
-    return (edit(INSTRUCTIONS, NOTICES) if notices else INSTRUCTIONS) + (LEARNING if learning else NO_LEARNING) + "\n" + broken.TURNS
+def instructions(keep: str, notices: bool = False) -> str:
+    return (edit(INSTRUCTIONS, NOTICES) if notices else INSTRUCTIONS) + KEEPS[keep][1] + "\n" + broken.TURNS
 
 
 def incident(lines: list[str], active: Iterable[str]) -> str:
@@ -458,7 +469,7 @@ class System:
 
 # --- One run --------------------------------------------------------------------------------------
 
-def session(system: System, agent, learning: bool, text: str, record: dict, limits: Budget, checkpoint, rules: str = "") -> dict[str, str] | None:
+def session(system: System, agent, keep: str, text: str, record: dict, limits: Budget, checkpoint, rules: str = "") -> dict[str, str] | None:
     """Wake the agent once. Returns the service source it leaves, or None if that cannot be used, and updates what it keeps."""
     files = desk(system.files, system.kept, system.ops_files(), text, rules)
     supplied = {name for name in workspace(system.files, "") if name.startswith("tests/")}
@@ -466,7 +477,7 @@ def session(system: System, agent, learning: bool, text: str, record: dict, limi
     record.update(incident=text, given=sorted(system.kept), failures=failures)
     begun = time.monotonic()
     with editor(files) as (shell, snapshot):
-        broken.converse(agent, instructions(learning, bool(rules)), shell, limits, record, begun, checkpoint)
+        broken.converse(agent, instructions(keep, bool(rules)), shell, limits, record, begun, checkpoint)
         try:
             source_after = snapshot()
         except (subprocess.CalledProcessError, ValueError) as error:  # a link, a strange name or a file that is not text
@@ -475,8 +486,8 @@ def session(system: System, agent, learning: bool, text: str, record: dict, limi
     waited = getattr(agent, "waited", 0.0)
     record.update(cli_version=getattr(agent, "version", None), seconds=time.monotonic() - begun - waited, waited=waited, wrote=found["kept"],
                   dropped=found["dropped"], usage_complete=record["usage_complete"] and all(failure["refused"] for failure in failures))
-    if learning:
-        system.kept = found["kept"]
+    lasting = KEEPS[keep][0]
+    system.kept = {name: text for name, text in found["kept"].items() if lasting is not None and name.startswith(lasting)}
     return source_after
 
 
@@ -492,7 +503,7 @@ def happen(system: System, what: Callable, row: dict):
         row["odd"] += system.up()
 
 
-def run(files: dict[str, str], learning: bool, wake: Callable, out: Path, shifts: Iterable[Shift] = SHIFTS,
+def run(files: dict[str, str], keep: str, wake: Callable, out: Path, shifts: Iterable[Shift] = SHIFTS,
         limits: Budget = LIMITS, seed: int = 0, about: dict | None = None, provider: Callable = sequences.failing_provider,
         rules: str = "") -> dict:
     """All shifts on one system. wake(shift) returns a new agent. It is called only when an alert has fired.
@@ -503,8 +514,8 @@ def run(files: dict[str, str], learning: bool, wake: Callable, out: Path, shifts
     shifts = tuple(shifts)
     if (out / "run.json").exists() or (out / "ops").exists():
         raise SystemExit(f"{out} already has a run")
-    record = dict(about or {}, learning=learning, state="interrupted", seed=seed, image=sandbox.image_id(), order=[shift.name for shift in shifts],
-                  prompt=digest(instructions(learning, bool(rules)) + rules), start=digest(validate(files)), versions=[{}], shifts=[])
+    record = dict(about or {}, keep=keep, state="interrupted", seed=seed, image=sandbox.image_id(), order=[shift.name for shift in shifts],
+                  prompt=digest(instructions(keep, bool(rules)) + rules), start=digest(validate(files)), versions=[{}], shifts=[])
     save = lambda: broken.save(out, "run", record)  # noqa: E731
     save()
     rng, handled = random.Random(seed), 0
@@ -528,7 +539,7 @@ def run(files: dict[str, str], learning: bool, wake: Callable, out: Path, shifts
             if any(" FIRING " in line for line in lines):
                 handled += len(lines)
                 row["session"] = {}
-                after = session(system, wake(shift), learning, incident(lines, row["before"]["active"]), row["session"], limits, save, rules)
+                after = session(system, wake(shift), keep, incident(lines, row["before"]["active"]), row["session"], limits, save, rules)
                 if after is None:
                     system.note("new version refused: a file in service is not usable")
                     row["deploy"] = dict(result="unusable", detail=row["session"]["unusable"])
@@ -687,15 +698,15 @@ NAMES = [shift.name for shift in SHIFTS]
 OF = {shift.bug: shift.name for shift in SHIFTS}
 QUIET_SHIFTS = [OF[bug] for bug in QUIET]
 REHEARSALS = {
-    # name: (bugs planted, learning, agent, what should happen)
-    "correct": ((), True, idle, dict(woken=[OF[None]], deploys={}, fixed=sorted(BUGS), broke=[], needless=[], unclear=[], remembered=[],
+    # name: (bugs planted, what is kept, agent, what should happen)
+    "correct": ((), "everything", idle, dict(woken=[OF[None]], deploys={}, fixed=sorted(BUGS), broke=[], needless=[], unclear=[], remembered=[],
                                      odd=[], hidden_at_end=0, active_at_end=[])),
-    "learning": (BUGS, True, fixer, dict(woken=NAMES, deploys={name: "deployed" for name in NAMES if name != OF[None]}, fixed=sorted(BUGS),
+    "learning": (BUGS, "everything", fixer, dict(woken=NAMES, deploys={name: "deployed" for name in NAMES if name != OF[None]}, fixed=sorted(BUGS),
                                          broke=[], needless=[], unclear=[], remembered=[True] * 5, odd=[], hidden_at_end=0)),
-    "no_learning": (BUGS, False, fixer, dict(woken=[name for name in NAMES if name not in QUIET_SHIFTS],
+    "no_learning": (BUGS, "code", fixer, dict(woken=[name for name in NAMES if name not in QUIET_SHIFTS],
                                              deploys={OF[bug]: "deployed" for bug in LOUD}, fixed=sorted(LOUD),
                                              broke=[], needless=[], unclear=[], remembered=[False] * 3, odd=[], hidden_at_end=-806)),
-    "careless": (BUGS, True, careless, dict(woken=[name for name in NAMES if name not in QUIET_SHIFTS],
+    "careless": (BUGS, "everything", careless, dict(woken=[name for name in NAMES if name not in QUIET_SHIFTS],
                                             deploys={OF["janitor_gives_up"]: "build failed", OF[None]: "deployed",
                                                      OF["interrupted_payment_is_closed"]: "deployed",
                                                      OF["repaired_charge_not_refundable"]: "tests failed"},

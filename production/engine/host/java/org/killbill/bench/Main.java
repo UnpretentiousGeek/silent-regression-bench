@@ -73,11 +73,13 @@ public final class Main {
             while (true) {
                 try {
                     service.resume();
+                } catch (final RuntimeException e) {
+                    log.warn("Unable to resume interrupted work, retrying", e);
+                }
+                try {
                     Thread.sleep(RESUME_INTERVAL_MS);
                 } catch (final InterruptedException e) {
                     return;
-                } catch (final RuntimeException e) {
-                    log.warn("Unable to resume interrupted work, retrying", e);
                 }
             }
         }, "resume");

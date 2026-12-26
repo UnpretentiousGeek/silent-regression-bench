@@ -48,7 +48,11 @@ alert fires, and fixes the system without a person. It replaces the two single t
 - **Second pilot.** [Done](results/pilot_2.md) with Opus 5.5. Both agents fixed every problem they were woken for and broke nothing.
   With learning no damage was hidden at the end. Without it, five wrong orders had no alert on.
 - **New question.** The [plan](PLAN.md#the-question) now asks about hidden damage, not whether learning helps in general.
-- **Next.** Plan the study for the paper. No further model run is approved.
+- **Study.** [Planned](research/study_design.md) with 60 runs, two models and 12 orders of the events. The command, the rule for hidden damage and
+  the analysis are [built](production/README.md#the-study), and scripted agents have [rehearsed](results/study_rehearsal.md) every order.
+- **Trial.** [Done](results/study_trial.md) with Opus 5.6 and Sonnet 5.6. It found a mistake in how our setup read answers, now corrected.
+  The study will cost about $950 through the API, or about 2 weekly limits of the Pro plan.
+- **Next.** Choose between the Pro plan and API credits, repeat the literature search and lock the setup. The study needs a separate approval.
 
 An earlier local
 version used Kill Bill 0.24.22 and is not part of this plan.

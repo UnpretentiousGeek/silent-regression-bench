@@ -29,9 +29,22 @@ from production.live import MODEL, SYSTEM, ready
 from production.monitor import stamp
 from production.workspace import source
 
-RUNS = {"learning": True, "no_learning": False}  # the only difference between the runs
+RUNS = {"learning": "everything", "no_learning": "code"}  # what the agent keeps, the only difference between the runs
 PATIENCE = 6 * 3600  # seconds to wait for one answer. The usage limit of the subscription ends within 5 hours
 PAUSES = (60, 600)  # before the first new try, and before each later one
+
+
+def said(error: Exception) -> dict | str | None:
+    """What the CLI printed about a failed call, without the parts that name the account or the session."""
+    output = getattr(error, "output", None)
+    if not output:
+        return None
+    text = output.decode("utf8", "replace") if isinstance(output, bytes) else str(output)
+    try:
+        data = json.loads(text)
+        return {key: str(data[key])[:1000] for key in ("subtype", "api_error_status", "stop_reason", "num_turns", "result", "usage") if key in data}
+    except (ValueError, TypeError):
+        return text[:1000]
 
 
 class Patient:
@@ -58,7 +71,7 @@ class Patient:
                 return self.agent(request)
             except (RuntimeError, ValueError) as error:
                 refused = getattr(error, "refused", None)
-                self.failures.append(dict(time=stamp(), error=f"{type(error).__name__}: {error}"[:500], refused=refused))
+                self.failures.append(dict(time=stamp(), error=f"{type(error).__name__}: {error}"[:500], refused=refused, said=said(error)))
                 others += not refused
                 if others > 1 or time.monotonic() - begun > PATIENCE:
                     raise

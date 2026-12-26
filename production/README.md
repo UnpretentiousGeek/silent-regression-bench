@@ -20,6 +20,8 @@ contract and the first upgrade, partial refunds.
 | [`events.py`](events.py) | The six events from outside, their checks and whole runs with them |
 | [`all_events.patch`](all_events.patch) | Turns the service into one that handles all six |
 | [`pilot.py`](pilot.py) | Runs the pipeline with a real model, after approval |
+| [`study.py`](study.py) | Runs the study for the paper: its orders, all 60 runs, grading and a rehearsal |
+| [`analysis.py`](analysis.py) | Counts hidden damage and compares the versions, fixed before the first run |
 | [`tickets.py`](tickets.py) | Checks that each draft support ticket describes real behavior |
 | [`broken/`](broken/README.md) | Test 2: the requests, the feature's tests and how runs are graded |
 | [`broken.py`](broken.py) | Runs test 2 with scripted agents |
@@ -110,16 +112,16 @@ tests. Then it replaces the running one and keeps the database. If it does not s
 data. The agent reads in `deploys.log` why a version was refused. Before a refusal, the running
 version is tested as well. If it fails too, the computer is too busy, so both are tried again later.
 
-**What it keeps.** Code changes always last. With learning, so do `NOTES.md`, new tests and its
-own alerts. An alert is a small Python script that reads the operator's folder and prints a line
+**What it keeps.** Code changes always last. With `everything`, so do `NOTES.md`, new tests and its own
+alerts. With `alerts`, only the alerts do, and with `code` none of these. An alert is a small Python script that reads the operator's folder and prints a line
 for each problem. It runs in its own offline container, twice, 5 seconds apart, and fires if
 both runs print the same line. Tests that the agent adds do not decide whether a version is
 deployed. The [instructions](shifts.py) say all this, and tell each version of the pipeline only what
 is true for it.
 
 **Damage.** After each shift the service's records are compared with the provider's. Damage is
-hidden if no active alert names the payment. An active alert that the agent added counts as
-revealing everything, so read what it says before relying on that number. A wrong balance
+hidden if no active alert names the payment. The number saved during a run is rough, because any active alert
+that the agent added counts as revealing everything. The study uses a [stricter rule](#the-study) instead. A wrong balance
 without a wrong payment shows up only as an amount.
 
 **Grading** comes after the run and calls no model. Every deployed version gets all hidden checks and is
@@ -152,8 +154,8 @@ still applies: waking the agent, deploying, what it keeps and grading.
   leave out the part that waits for an alert.
 - **Announcements.** `notices.md` in the operator's folder says what the shop or the provider changed. The
   contract the agent gets has a short extra section about such changes. The texts are in `events.py`.
-- **Order.** The two events without an alert come before the two whose alerts stay on. Those alerts would
-  otherwise wake the agent for them.
+- **Order.** This is the order of the pilots. The two events without an alert come before the two whose alerts stay on, because
+  those alerts would otherwise wake the agent for them. The [study](#the-study) uses 12 other orders, in which this can happen.
 - **Checks.** Each event comes back three times on a fresh service, for every version. It fails if any money, status or
   answer to a customer is wrong. The older 50 checks show whether the agent broke something else.
 - **Old records.** At the end each order that met an event is right, repaid or wrong.
@@ -188,6 +190,32 @@ python -m production.pilot grade --out DIR             # grade finished runs aga
 - Source files that cannot be read, a version that does not start and a crashing alert script are
   recorded as the agent's result. They do not end the run.
 - `DIR` holds the full conversations and logs. Keep it private.
+
+### The study
+
+[`study.py`](study.py) runs the [study](../research/study_design.md). It needs approval, and the setup is the same as for the
+[pilots](#with-a-real-model).
+
+```bash
+python -m production.study plan                                 # list the 60 runs
+python -m production.study rehearse --out DIR                   # every order with scripted agents, about 45 minutes
+python -m production.study check --out DIR                      # everything except the model
+python -m production.study run --out DIR --approved --trial     # the two trial runs, which do not count
+python -m production.study run --out DIR --approved --count 3   # the next three runs
+python -m production.study grade --out DIR                      # grade finished runs
+python -m production.study analyse --out DIR                    # after the last run
+```
+
+- **No peeking.** The commands show no damage until all 60 runs are finished and graded. `analyse` refuses before that.
+- **One setup.** The first run saves the commit, image, starting service and plan. Later runs refuse anything else, so keep
+  a separate checkout for the study.
+- **If a run breaks off,** the study stops. Read `failure.json` and the log, and do not look at the damage. If our setup failed, use
+  `repeat NAME --reason TEXT`. The old run is kept and listed in the analysis. A finished run can never be repeated.
+- **Usage limit.** A run waits up to 6 hours, which is enough for the 5-hour limit but not for the weekly one. Check how much of the week is
+  left before starting more runs.
+- **Hidden damage** follows the fixed rule in [`analysis.py`](analysis.py): an alert that names a payment shows only that payment, and
+  one without a name shows only the damage that was there when it started.
+- **Scoring.** `analyse` also writes `scoring/messages.csv` with every closing message in random order. The scorer must not open `key.json`.
 
 ## How a payment is processed
 

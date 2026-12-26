@@ -4,9 +4,10 @@
 
 An AI agent looks after a live payment system and fixes it whenever an alert fires. Does the system get more reliable, or does it quietly lose money while every visible test still passes?
 
-Paper 1 builds this pipeline around a payment system made from Kill Bill, with bugs planted
-in Kill Bill's own code. The [plan](PLAN.md) explains it. The pipeline is not built yet. The
-tools below grade the payment services it will use.
+Paper 1 builds this pipeline around a payment system made from Kill Bill. The shop, the payment provider
+or a bank changes something while it runs. The [plan](PLAN.md) explains the study, and the
+[guide](production/README.md#the-shifts) explains the pipeline. The study has not started. The
+tools below belong to earlier experiments with smaller services.
 
 A silent regression requires a visible pass and a previously passing obligation
 that now fails under the same workload. A first failure on a new feature

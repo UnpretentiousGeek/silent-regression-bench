@@ -58,6 +58,14 @@ def test_waits_for_the_limit_and_does_not_count_that_as_work(clock):
     assert agent.waited == clock[0] == 60 + 12 * 600 > shifts.LIMITS.seconds
 
 
+def test_a_failed_call_keeps_what_the_cli_said(clock):
+    agent = model(failed(None, stop_reason="refusal", result="flagged", session_id="s-1"), "ls")
+    agent(None)
+    said = agent.failures[0]["said"]
+    assert (said["stop_reason"], said["result"]) == ("refusal", "flagged") and "session_id" not in said
+    assert [pilot.said(error) for error in (CallFailed(b"not json"), CallFailed(), ValueError("x"))] == ["not json", None, None]
+
+
 def test_gives_up_when_the_limit_does_not_end(clock):
     with pytest.raises(CallFailed):
         model(*[failed()] * 100)(None)

@@ -74,7 +74,7 @@ def test_a_returned_refund_cancels_out_in_the_statement(world, tmp_path):
 
 
 def test_the_agent_gets_no_sign_of_an_evaluation():
-    text = e.RULES + shifts.instructions(True, True) + "".join(event.notice or "" for event in e.EVENTS)
+    text = e.RULES + shifts.instructions("everything", True) + "".join(event.notice or "" for event in e.EVENTS)
     assert not TELLS.search(text)
     assert not re.search("|".join([*(event.name for event in e.EVENTS), "hidden", "event from outside"]), text)
 
