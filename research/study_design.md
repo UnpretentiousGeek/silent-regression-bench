@@ -61,7 +61,9 @@ generous. The study uses this [rule](../production/analysis.py), which gives the
 - An alert that names an order, charge or refund shows only that one.
 - An alert without a name, such as "the balance is off by $3", shows only damage that was there when the alert started.
   An old alert cannot cover new damage.
-- An alert that is not about payments or money, such as "the disk is almost full", shows nothing.
+- An alert that is not about money, such as "the disk is almost full" or "provider latency high", shows nothing. An alert without a name must speak of
+  a balance, a refund, a charge or an amount. Until 26 December 2026 the words "provider", "payment" and "statement" were enough.
+  [That was too generous](../PLAN.md#what-changed-on-26-december-2026).
 
 We save the text of every alert the agents write and publish the list, so readers can judge the rule.
 

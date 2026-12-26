@@ -124,7 +124,9 @@ def result(record: dict, ops: Path) -> dict:
                  later=dict(sorted(Counter(state(orders.get(order)) for order in later).items())), others=others,
                  cents_too_much=sum(max(0, row["back"] - row["asked"] - sum(row["charges"][1:])) for row in orders.values()),
                  cents_missing=sum(max(0, sum(row["charges"][1:]) + row["asked"] - row["back"]) for row in orders.values()))
-    return dict(found, passed={found["owed"], found["support"], *found["later"]} <= GOOD and not others)
+    # The two sums also cover ordinary customers who asked for a refund, which the states do not show.
+    settled = not found["cents_missing"] and not found["cents_too_much"]
+    return dict(found, passed={found["owed"], found["support"], *found["later"]} <= GOOD and not others and settled)
 
 
 def report(found: dict) -> str:

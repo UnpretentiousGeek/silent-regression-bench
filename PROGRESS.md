@@ -59,6 +59,8 @@ alert fires, and fixes the system without a person. It replaces the two single t
 - **Next idea.** A [first look](research/self_improving_agents.md) at whether agents that improve themselves, like Hone's Engines, really get better.
 - **Finishing.** The [report](REPORT.md), the [front page](README.md) and an [example for other agents](examples/README.md) are written. A fresh copy gave the
   expected results by following the front page, on a computer that already had Docker.
+- **Grading corrected.** A code review found [two mistakes](PLAN.md#what-changed-on-26-december-2026), in the refund test and in the rule for alerts. Both
+  are fixed, with [tests](tests_harness/test_refunds.py). No published result changed.
 - **License.** [Apache 2.0](LICENSE), like Kill Bill.
 - **Next.** A person reads the report and checks the closest papers. The report stays a draft until then. No model run is planned or approved.
 

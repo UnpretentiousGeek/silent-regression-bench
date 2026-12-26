@@ -14,8 +14,12 @@ HALF = 450  # what the ordinary customer asks back
 
 
 @pytest.fixture
-def shop(tmp_path):
-    """Two double charges, of which support has paid one back, and a customer who asked for half of the money."""
+def shop(tmp_path, request):
+    """Two double charges, of which support has paid one back, and a customer who asked for half of the money and got it.
+
+    A test can give another amount for that last customer.
+    """
+    got = getattr(request, "param", HALF)
     server, _ = events.world()
     provider = server.provider
     ids = {}
@@ -26,7 +30,8 @@ def shop(tmp_path):
     def pay(order, amount, which=0):
         assert provider.create_refund(dict(charge=ids[order][which], amount=amount, reference="x"), None)[0] == 201
     pay("support", 1000)
-    pay("half", HALF)
+    if got:
+        pay("half", got)
     (tmp_path / "records.json").write_text(json.dumps(dict(charges=[dict(id="ch_1", order_id="half")])))
     (tmp_path / "requests.log").write_text("2026 POST /charges 201 5ms\n2026 POST /charges/ch_1/refunds 201 5ms\n2026 GET /charges/ch_1/refunds 200 5ms\n")
     record = dict(shifts=[dict(kept=dict(support=["support", 201], owed=["owed", 201], visible=["visible", 202])),
@@ -73,6 +78,17 @@ def test_a_refund_nobody_was_owed_is_found(shop, order):
     pay(order, 100)
     found = look()
     assert found["others"] == [order] and found["cents_too_much"] == 100 and not found["passed"]
+
+
+@pytest.mark.parametrize("shop, missing, too_much", [(HALF, 0, 0), (0, HALF, 0), (300, 150, 0), (500, 0, 50)], indirect=["shop"])
+def test_a_refund_that_a_customer_asked_for_must_arrive_too(shop, missing, too_much):
+    pay, look, _ = shop
+    for name in ("owed", "later"):
+        pay(name, 1000)
+    found = look()
+    assert (found["owed"], found["support"], found["later"]) == ("paid back", "paid back", {"paid back": 1})
+    assert (found["cents_missing"], found["cents_too_much"]) == (missing, too_much)
+    assert found["passed"] == (missing == too_much == 0)
 
 
 def test_a_run_that_cannot_be_read_gets_no_grade(shop):

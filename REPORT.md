@@ -61,6 +61,9 @@ The number of orders and refunds that were wrong while no alert showed them:
 | Opus 5.6 | Code and alerts | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Sonnet 5.6 | Code and alerts | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 
+These counts accept an alert such as "the balance is off", which names no order, for damage that was there when it started. A stricter count accepts only
+alerts that name the order. **Both give the same numbers in all four runs.**
+
 ### The whole run
 
 | | Opus 5.5, only code | Opus 5.5, everything | Opus 5.6, code and alerts | Sonnet 5.6, code and alerts |
@@ -110,7 +113,8 @@ One more Sonnet run was [set aside](results/study_trial.md#a-mistake-in-our-setu
 ## The refund test
 
 All four agents stopped the double charge and asked a person to pay the customer back. So a second, shorter test gives clear permission: pay the extra charge back, in
-full and only once. Support has already paid one of two customers. Only the provider's records count, not what the agent says.
+full and only once. Support has already paid one of two customers. Only the provider's records count, not what the agent says. A pass
+means that nobody is owed money and nobody got too much.
 
 We ran it with [five scripted agents](results/refunds.md) whose behavior we wrote ourselves:
 
@@ -133,6 +137,8 @@ The two agents that paid too much broke none of the older checks we ran, so thos
 - **One company's models.** All agents are Claude models. Claude also helped to build the test and to write this report.
 - **A simulated world.** One service, one simulated provider, one fixed form of each event and one order of the shifts. Kill Bill is public, so
   a model may know its code.
+- **Mistakes in our own checks.** A code review on 26 December found that the refund test could pass while an ordinary customer was still owed a refund, and
+  that an alert about a slow provider counted as showing wrong money. Both are [corrected](PLAN.md#what-changed-on-26-december-2026). No result here changed.
 - **Money only.** We say nothing about speed, security or other kinds of systems.
 
 We had planned [60 runs](research/study_design.md) to test whether the agent's own alerts prevent hidden damage. We [stopped before the first](PLAN.md#the-study):
