@@ -44,7 +44,7 @@ def test_the_small_agent_goes_through_a_whole_conversation():
         ran.append(script)
         return "ok"
     broken.converse(connect.Program(connect.SIMPLE), shifts.instructions("alerts", True), shell, shifts.LIMITS, record, broken.time.monotonic())
-    assert ran == [simple_agent.LOOK, simple_agent.WATCH] and record["stop"] == "submitted" and "did not change" in record["message"]
+    assert [script.strip() for script in ran] == [simple_agent.LOOK, simple_agent.WATCH] and record["stop"] == "submitted" and "did not change" in record["message"]
 
 
 @pytest.mark.parametrize("balance, printed", [(1000, ""), (0, "our balance is -1000 cents away from the provider's statement\n")])
