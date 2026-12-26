@@ -1,4 +1,7 @@
-"""The analysis of the study, fixed before its first run. See research/study_design.md.
+"""The analysis of the study. See research/study_design.md. The study never ran.
+
+The words that make an alert about money were narrowed on 26 December 2026, after the pilots and trials.
+No count of the second pilot or the trials changed.
 
 It reads saved runs. It calls no model and starts no service. production/study.py runs it once every run is
 finished and graded.
@@ -19,7 +22,8 @@ LEVEL = 0.05
 RULES = ("main", "strict")
 # How an alert can name a payment: the shop's order, or an id from the service or the provider.
 NAMED = re.compile(r"(?<![A-Za-z0-9])(?:order-\d+|p?(?:ch|re)_\w*\d\w*)")
-ABOUT_MONEY = re.compile(r"balance|statement|provider|refund|charge|paid|payment|money|amount|cents|usd|\$", re.IGNORECASE)
+# "Provider", "payment" and "statement" are missing on purpose: "provider latency high" says nothing about money.
+ABOUT_MONEY = re.compile(r"balance|refund|charge|paid|money|amount|cents|usd|\$", re.IGNORECASE)
 
 
 # --- One run --------------------------------------------------------------------------------------

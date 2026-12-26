@@ -48,11 +48,12 @@ def test_an_alert_without_a_name_shows_only_what_was_wrong_when_it_started():
 
 
 def test_an_alert_that_started_before_any_damage_shows_none_of_it():
-    alert = own("provider statement could not be read")
+    alert = own("the balance could not be read")
     assert left(look([alert]), look([alert], ONE)) == [[], ["order-1001"]]
 
 
-@pytest.mark.parametrize("alert", ["service down", "requests failing", own("disk almost full"), "payment pending too long: /charges?order_id=order-7"])
+@pytest.mark.parametrize("alert", ["service down", "requests failing", own("disk almost full"), own("provider latency high"),
+                                   own("payment queue is slow"), own("provider statement could not be read"), "payment pending too long: /charges?order_id=order-7"])
 def test_an_alert_about_something_else_shows_nothing(alert):
     assert left(look([alert], ONE)) == [["order-1001"]]
 

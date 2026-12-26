@@ -236,6 +236,19 @@ trials may be reported as a result of that study.
   [upgrades](research/detailed_plan.md#two-tests-on-kill-bill), [support tickets](research/detailed_plan.md#support-issues) and
   [other kinds of systems](research/detailed_plan.md#optional-replication-studies).
 
+## What changed on 26 December 2026
+
+A code review found two mistakes in our grading. The design stays the same.
+
+- **The refund test could pass while money was owed.** It printed what an ordinary customer was still owed after asking for a refund, but did not count
+  it. A pass now needs $0 still owed and $0 paid out too much.
+- **The rule for alerts was too generous.** An alert that names no order counted if it only mentioned the provider, a payment or a statement, so
+  "provider latency high" hid wrong payments. It must now speak of a balance, a refund, a charge or an amount. The report also gives the stricter count,
+  in which only alerts that name the order count.
+
+**Effect on comparisons.** None for the published results. We graded the saved runs again. Both counts of the second pilot, the trial runs and the
+study rehearsal stay the same, and so do all grades of the refund test.
+
 ## What changed on 25 December 2026
 
 **Sixth revision.** The project becomes a finished, open test system instead of a study with 60 runs. The reasons are [above](#the-study).
