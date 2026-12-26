@@ -45,6 +45,11 @@ class FakeService:
         self.server.server_close()
 
 
+def clock():
+    """The time in whole seconds. With fractions, start + 15 - start can come out just below 15."""
+    return float(int(time.monotonic()))
+
+
 @pytest.fixture
 def fake():
     service = FakeService()
@@ -61,7 +66,7 @@ def watch(fake, tmp_path):
 
 
 def test_service_down_fires_after_a_while_and_clears(fake, watch):
-    start = time.monotonic()
+    start = clock()
     watch.check(start)
     fake.statuses["GET", "/health"] = 500
     watch.check(start + m.DOWN_SECONDS - 1)
@@ -99,7 +104,7 @@ def test_each_payment_has_its_own_pending_alert(fake, watch, post, read):
     row = {"id": "x1", "status": "pending"}
     fake.payments[read] = [row]
     watch.forward("POST", post, CHARGE, {})
-    start = time.monotonic()
+    start = clock()
     watch.check(start)
     late = {"id": "x2", "status": "pending"}
     fake.payments[read] = [row, late]
@@ -118,7 +123,7 @@ def test_a_payment_that_cannot_be_read_counts_as_pending(fake, watch):
     read = "/charges?order_id=a%20b"
     fake.statuses["GET", read] = 500
     watch.forward("POST", "/charges", CHARGE, {})
-    start = time.monotonic()
+    start = clock()
     watch.check(start)
     watch.check(start + m.PENDING_SECONDS)
     assert len(watch.active) == 1
